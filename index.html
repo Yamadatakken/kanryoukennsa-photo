@@ -32,6 +32,7 @@ h1{margin:2px 0 0;font-size:24px;font-weight:600}
 .bar .sp{flex:1}.bar .st{font-size:13px;color:var(--sub);white-space:nowrap}
 .name-l{font-size:12px;color:var(--sub);margin-top:6px}
 .name{font-size:26px;font-weight:700;margin:0 0 10px}
+.xio{display:flex;flex-wrap:wrap;align-items:center;gap:8px;margin:12px 0 2px}.xio .st{font-size:13px;color:var(--sub)}
 .secs{display:grid;grid-template-columns:repeat(4,1fr);gap:4px;background:var(--card);border:1px solid var(--line);border-radius:14px;padding:4px;margin:0 0 12px}.sec{border:0;background:none;border-radius:10px;padding:10px 4px;font-size:15px;color:var(--ink);min-height:44px}.sec.on{background:var(--ink);color:var(--bg);font-weight:600}.sec{white-space:nowrap}.bar .eyebrow{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;min-width:0;letter-spacing:.05em}.bar .btn{white-space:nowrap}@media (max-width:620px){.sec{font-size:12px;padding:8px 1px}}
 #frm{display:block;width:100%;border:1px solid var(--line);border-radius:12px;background:var(--bg)}
 .tabs{display:grid;grid-template-columns:repeat(4,1fr);gap:6px;padding:4px 0 14px;border-bottom:1px solid var(--line)}
@@ -114,13 +115,32 @@ const c=document.createElement("canvas");c.width=im.width*k;c.height=im.height*k
 function pick(multi){return new Promise(res=>{const i=document.createElement("input");i.type="file";i.accept="image/*";i.multiple=!!multi;i.style.display="none";document.body.appendChild(i);i.onchange=()=>{res([...i.files]);i.remove()};i.click()})}
 const site=()=>S.sites.find(s=>s.id===cur);
 function render(){const a=$("#app");if(!cur||!site()){cur=null;list(a)}else detail(a)}
-function list(a){a.innerHTML=`<div class="top"><div><div class="eyebrow">現場一覧</div><h1>中間・完了検査資料</h1></div><button class="btn" id="add">＋ 現場を追加</button></div>`+
-(S.sites.length?[...S.sites].sort((x,y)=>y.updated-x.updated).map(s=>`<div class="site" data-id="${s.id}"><div class="n"><b>${esc(s.name)}</b><small>更新 ${fmt(s.updated)}</small></div><button class="ic" data-e="${s.id}" aria-label="名前を編集">✎</button><button class="ic" data-d="${s.id}" aria-label="削除">🗑</button><span class="ic">›</span></div>`).join(""):`<div class="empty">現場がありません。「現場を追加」から始めてください。</div>`);
+function list(a){a.innerHTML=`<div class="top"><div><div class="eyebrow">現場一覧</div><h1>中間・完了検査資料</h1></div><button class="btn" id="add">＋ 現場を追加</button></div><div class="xio"><button class="btn ghost" id="xall">⤓ 全部書き出す</button><button class="btn ghost" id="xin">⤒ 読み込む</button><span class="st" id="xms"></span></div>`+
+(S.sites.length?[...S.sites].sort((x,y)=>y.updated-x.updated).map(s=>`<div class="site" data-id="${s.id}"><div class="n"><b>${esc(s.name)}</b><small>更新 ${fmt(s.updated)}</small></div><button class="ic" data-ex="${s.id}" aria-label="書き出す">⤓</button><button class="ic" data-e="${s.id}" aria-label="名前を編集">✎</button><button class="ic" data-d="${s.id}" aria-label="削除">🗑</button><span class="ic">›</span></div>`).join(""):`<div class="empty">現場がありません。「現場を追加」から始めてください。</div>`);
 $("#add").onclick=async()=>{const n=await ask("現場名","");if(!n)return;const s={id:uid(),name:n,updated:Date.now(),shape:"tall",photos:[]};S.sites.push(s);save();open(s.id)};
-a.querySelectorAll(".site").forEach(e=>e.onclick=ev=>{const t=ev.target.closest("[data-e],[data-d]");const id=e.dataset.id;
+$("#xall").onclick=()=>{if(!S.sites.length)return xmsg("現場がありません");exportSites(S.sites.map(x=>x.id),"中間・完了検査資料_全部")};$("#xin").onclick=importSites;
+a.querySelectorAll(".site").forEach(e=>e.onclick=ev=>{const t=ev.target.closest("[data-e],[data-d],[data-ex]");const id=e.dataset.id;
 if(!t)return open(id);ev.stopPropagation();const s=S.sites.find(x=>x.id===id);
+if(t.dataset.ex)return exportSites([id],s.name);
 if(t.dataset.e)ask("現場名を編集",s.name).then(n=>{if(n){s.name=n;s.updated=Date.now();save();render()}});
 else yn(`「${s.name}」を削除しますか？写真と、監理報告書・省エネ・チェックシートの入力もすべて消えます。`).then(ok=>{if(ok){S.sites=S.sites.filter(x=>x.id!==id);dropForms(id);save();render()}})})}
+const xmsg=t=>{const e=$("#xms");if(e)e.textContent=t};
+const ymd=()=>{const d=new Date(),p=n=>String(n).padStart(2,"0");return d.getFullYear()+p(d.getMonth()+1)+p(d.getDate())};
+function readForm(key){try{return JSON.parse(localStorage.getItem(key)||"null")}catch(e){return null}}
+function exportSites(ids,name){const forms={};FORMS.forEach(([k,,key])=>{const d=readForm(key);forms[k]={meta:d?{tpl:d.tpl||null,fp:d.fp,labs:d.labs,defv:d.defv,v:d.v}:null,props:{}};ids.forEach(id=>{if(d&&d.props&&d.props[id])forms[k].props[id]=d.props[id]})});
+const out={app:"kensa-shiryo",ver:1,date:new Date().toISOString(),sites:S.sites.filter(x=>ids.includes(x.id)),forms,settings:{kinds:S.kinds,lists:S.lists,items:S.items}};
+const blob=new Blob([JSON.stringify(out)],{type:"application/json"}),a=document.createElement("a");a.href=URL.createObjectURL(blob);a.download=`${String(name).replace(/[\\/:*?"<>|]/g,"_").slice(0,40)}_検査資料_${ymd()}.json`;document.body.appendChild(a);a.click();setTimeout(()=>{a.remove();URL.revokeObjectURL(a.href)},4000);xmsg(ids.length+"件の現場を書き出しました")}
+function choose(msg,yes,no){return new Promise(res=>{const d=$("#cfm"),cy=$("#cy"),cn=$("#cn"),oy=cy.textContent,on=cn.textContent;$("#cm").textContent=msg;cy.textContent=yes;cn.textContent=no;d.showModal();const done=v=>{d.close();cy.textContent=oy;cn.textContent=on;res(v)};cy.onclick=()=>done(true);cn.onclick=()=>done(false)})}
+function importSites(){const i=document.createElement("input");i.type="file";i.accept=".json,application/json";i.style.display="none";document.body.appendChild(i);
+i.onchange=async()=>{const f=i.files[0];i.remove();if(!f)return;let d;try{d=JSON.parse(await f.text())}catch(e){return xmsg("読み取れませんでした")}if(!d||d.app!=="kensa-shiryo"||!Array.isArray(d.sites))return xmsg("このアプリの書き出しファイルではありません");
+const st=d.settings||{};if(Array.isArray(st.kinds)){const K=kinds();st.kinds.forEach(k=>{if(!K.includes(k))K.push(k)})}
+if(st.lists){S.lists=S.lists||{};Object.entries(st.lists).forEach(([t,L])=>{const M=S.lists[t]=S.lists[t]||[];(L||[]).forEach(n=>{if(!M.includes(n))M.push(n)})})}
+if(st.items){S.items=S.items||{};Object.entries(st.items).forEach(([t,L])=>{const M=S.items[t]=S.items[t]||[];(L||[]).forEach(n=>{if(!M.includes(n))M.push(n)})})}
+let n=0;for(const src of d.sites){const site=JSON.parse(JSON.stringify(src));let id=site.id;const ex=S.sites.find(x=>x.id===id);
+if(ex){const ow=await choose(`「${ex.name}」はもうあります。読み込んだ内容で上書きしますか？`,"上書き","別の現場として追加");if(ow)S.sites=S.sites.filter(x=>x.id!==id);else{id=uid();site.id=id;site.name=site.name+"（読み込み）"}}
+site.updated=Date.now();S.sites.push(site);
+FORMS.forEach(([k,,key])=>{const fm=(d.forms||{})[k];if(!fm||!fm.props||!fm.props[src.id])return;let t=readForm(key);if(!t){t={props:{},cur:id};const m=fm.meta||{};["tpl","fp","labs","defv","v"].forEach(x=>{if(m[x]!=null)t[x]=m[x]})}t.props=t.props||{};t.props[id]=fm.props[src.id];if(!t.cur||!t.props[t.cur])t.cur=id;try{localStorage.setItem(key,JSON.stringify(t))}catch(e){}});n++}
+save();render();xmsg(n+"件の現場を読み込みました")};i.click()}
 function dropForms(id){FORMS.forEach(([,,key])=>{try{const d=JSON.parse(localStorage.getItem(key)||"null");if(!d||!d.props||!d.props[id]||Object.keys(d.props).length<2)return;delete d.props[id];if(d.cur===id)d.cur=Object.keys(d.props)[0];localStorage.setItem(key,JSON.stringify(d))}catch(e){}})}
 function open(id){cur=id;tab=kinds().includes("他金物")?"他金物":kinds()[0];location.hash=id;render();scrollTo(0,0)}
 const FORMS=[["kanri","監理報告書","kanri_report_v1"],["shoene","省エネ","shoene_report_v1"],["check","チェックシート","ksheet"]];let sec="photo";
