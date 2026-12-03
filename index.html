@@ -1,10 +1,10 @@
 <!DOCTYPE html>
 <html lang="ja"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<title>金物検査</title>
+<title>中間・完了検査資料</title>
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns=%27http://www.w3.org/2000/svg%27 viewBox=%270 0 100 100%27%3E%3Ctext y=%27.9em%27 font-size=%2790%27%3E📷%3C/text%3E%3C/svg%3E">
 <meta name="apple-mobile-web-app-capable" content="yes">
-<meta name="apple-mobile-web-app-title" content="金物検査">
+<meta name="apple-mobile-web-app-title" content="中間・完了検査資料">
 <meta name="theme-color" content="#c0432a">
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="apple-touch-icon" href="apple-touch-icon.png">
@@ -27,15 +27,17 @@ h1{margin:2px 0 0;font-size:24px;font-weight:600}
 .site{display:flex;align-items:center;gap:8px;background:var(--card);border:1px solid var(--line);border-radius:16px;padding:16px 18px;margin-top:12px;cursor:pointer}
 .site .n{flex:1;min-width:0}.site b{font-weight:600;font-size:17px;display:block}
 .site small{color:var(--sub);font-size:12px}
-.ic{background:none;border:0;padding:8px;color:var(--sub);border-radius:8px;font-size:16px}
+.ic{background:none;border:0;padding:8px;color:var(--sub);border-radius:8px;font-size:16px}.ic:disabled{opacity:.25;cursor:default}
 .bar{display:flex;align-items:center;gap:8px;padding:12px 0;position:sticky;top:env(safe-area-inset-top,0px);background:var(--bg);z-index:5}
 .bar .sp{flex:1}.bar .st{font-size:13px;color:var(--sub);white-space:nowrap}
 .name-l{font-size:12px;color:var(--sub);margin-top:6px}
 .name{font-size:26px;font-weight:700;margin:0 0 10px}
+.secs{display:grid;grid-template-columns:repeat(4,1fr);gap:4px;background:var(--card);border:1px solid var(--line);border-radius:14px;padding:4px;margin:0 0 12px}.sec{border:0;background:none;border-radius:10px;padding:10px 4px;font-size:15px;color:var(--ink);min-height:44px}.sec.on{background:var(--ink);color:var(--bg);font-weight:600}.sec{white-space:nowrap}.bar .eyebrow{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;min-width:0;letter-spacing:.05em}.bar .btn{white-space:nowrap}@media (max-width:620px){.sec{font-size:12px;padding:8px 1px}}
+#frm{display:block;width:100%;border:1px solid var(--line);border-radius:12px;background:var(--bg)}
 .tabs{display:grid;grid-template-columns:repeat(4,1fr);gap:6px;padding:4px 0 14px;border-bottom:1px solid var(--line)}
 .tab{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:10px 4px;color:var(--ink);font-size:14px;min-height:44px}
 .tab.on{background:var(--acc);color:var(--accink);border-color:var(--acc);font-weight:600}
-.tab[data-t="台帳"]{grid-column-start:1}.tab[data-t="台帳"],.tab[data-t="項目名"]{color:var(--sub)}.tab.on[data-t="台帳"],.tab.on[data-t="項目名"]{color:var(--accink)}
+.tab[data-t="台帳"]{grid-column-start:1}.tab[data-t="台帳"],.tab[data-t="項目名"],.tab[data-t="工種"]{color:var(--sub)}.tab.on[data-t="台帳"],.tab.on[data-t="項目名"],.tab.on[data-t="工種"]{color:var(--accink)}
 @media (max-width:620px){.tabs{grid-template-columns:repeat(3,1fr);gap:5px}.tab{font-size:13px;padding:8px 2px}}
 .tools{display:flex;align-items:center;justify-content:space-between;gap:8px;margin:14px 0;flex-wrap:wrap}
 .seg{display:flex;background:var(--card);border:1px solid var(--line);border-radius:999px;padding:3px}
@@ -81,10 +83,10 @@ dialog .row{display:flex;gap:8px;justify-content:flex-end}
 <dialog id="blk"><b>通り芯一括</b><div style="margin-top:10px">階<div class="seg" id="bf"><button data-f="1F" class="on">1F</button><button data-f="2F">2F</button></div></div><div class="chips" id="bc"></div><div class="name-l" style="margin:0">通り：1回押す＝通り／2回押す＝又通り／3回押す＝やめる　番号：押すと選ぶ／もう一度でやめる</div><div id="bs"></div><div class="row"><button class="btn ghost" id="bn">キャンセル</button><button class="btn" id="by">追加</button></div></dialog>
 <script src="jspdf.umd.min.js"></script>
 <script>
-const TABS=["基礎工事","土台工事","防蟻工事","構造","金物","他金物","屋根工事","外壁","設備工事","断熱","内装","台帳","項目名"];
-const WORK=TABS.filter(t=>t!=="台帳"&&t!=="項目名"),LT=WORK.filter(t=>t!=="金物");
-function lists(){S.lists=S.lists||{};LT.forEach(t=>{if(!S.lists[t])S.lists[t]=[...new Set([...(ITEMS[t]||[]).filter(o=>o!=="項目名"),...((S.items&&S.items[t])||[])])]});return S.lists}
-const ITEMS={"他金物":["筋交い柱頭","筋交い柱脚","筋交い全体","火打ち金物","羽子板ボルト","項目名"],
+const DEF_KINDS=["改良工事","基礎工事","土台工事","防蟻工事","構造","金物","他金物","屋根工事","外壁","設備工事","断熱","内装"];
+const kinds=()=>S.kinds||(S.kinds=[...DEF_KINDS]),LTf=()=>kinds().filter(t=>t!=="金物"),SPECIAL=["台帳","項目名","工種"];
+function lists(){S.lists=S.lists||{};LTf().forEach(t=>{if(!S.lists[t])S.lists[t]=[...new Set([...(ITEMS[t]||[]).filter(o=>o!=="項目名"),...((S.items&&S.items[t])||[])])]});return S.lists}
+const ITEMS={"改良工事":["柱状改良","表層改良","鋼管杭","項目名"],"他金物":["筋交い柱頭","筋交い柱脚","筋交い全体","火打ち金物","羽子板ボルト","項目名"],
 "金物":["柱脚ホールダウン","柱頭シナーコーナー","柱脚シナーコーナー","柱頭スリムビルトコーナー","柱脚スリムビルトコーナー","ほぞ金物","マスタープレート","項目名"],
 "設備工事":["給水配管","排水配管","電気配線","換気ダクト","項目名"],"内装":["下地","石膏ボード","項目名"],
 "外壁":["防水シート","通気胴縁","サッシ廻り","項目名"],"構造":["柱","梁","土台","耐力壁","項目名"],
@@ -112,20 +114,29 @@ const c=document.createElement("canvas");c.width=im.width*k;c.height=im.height*k
 function pick(multi){return new Promise(res=>{const i=document.createElement("input");i.type="file";i.accept="image/*";i.multiple=!!multi;i.style.display="none";document.body.appendChild(i);i.onchange=()=>{res([...i.files]);i.remove()};i.click()})}
 const site=()=>S.sites.find(s=>s.id===cur);
 function render(){const a=$("#app");if(!cur||!site()){cur=null;list(a)}else detail(a)}
-function list(a){a.innerHTML=`<div class="top"><div><div class="eyebrow">金物検査</div><h1>現場一覧</h1></div><button class="btn" id="add">＋ 現場を追加</button></div>`+
+function list(a){a.innerHTML=`<div class="top"><div><div class="eyebrow">現場一覧</div><h1>中間・完了検査資料</h1></div><button class="btn" id="add">＋ 現場を追加</button></div>`+
 (S.sites.length?[...S.sites].sort((x,y)=>y.updated-x.updated).map(s=>`<div class="site" data-id="${s.id}"><div class="n"><b>${esc(s.name)}</b><small>更新 ${fmt(s.updated)}</small></div><button class="ic" data-e="${s.id}" aria-label="名前を編集">✎</button><button class="ic" data-d="${s.id}" aria-label="削除">🗑</button><span class="ic">›</span></div>`).join(""):`<div class="empty">現場がありません。「現場を追加」から始めてください。</div>`);
 $("#add").onclick=async()=>{const n=await ask("現場名","");if(!n)return;const s={id:uid(),name:n,updated:Date.now(),shape:"tall",photos:[]};S.sites.push(s);save();open(s.id)};
 a.querySelectorAll(".site").forEach(e=>e.onclick=ev=>{const t=ev.target.closest("[data-e],[data-d]");const id=e.dataset.id;
 if(!t)return open(id);ev.stopPropagation();const s=S.sites.find(x=>x.id===id);
 if(t.dataset.e)ask("現場名を編集",s.name).then(n=>{if(n){s.name=n;s.updated=Date.now();save();render()}});
-else yn(`「${s.name}」を削除しますか？写真もすべて消えます。`).then(ok=>{if(ok){S.sites=S.sites.filter(x=>x.id!==id);save();render()}})})}
-function open(id){cur=id;tab="他金物";location.hash=id;render();scrollTo(0,0)}
-function detail(a){const s=site();mig(s);const ph=s.photos.filter(p=>p.src),named=ph.filter(p=>p.label&&p.label!=="項目名").length;
-a.innerHTML=`<div class="bar"><button class="btn ghost" id="bk" aria-label="戻る">←</button><span class="eyebrow">金物検査</span><span class="sp"></span><span class="st" id="st"></span><span class="st">${named} / ${ph.length} 枚</span><button class="btn ghost" id="xl">⤓ PDF</button></div>
-<div class="name-l">現場名</div><h2 class="name">${esc(s.name)}</h2>
-<div class="tabs">${TABS.map(t=>`<button class="tab${t===tab?" on":""}" data-t="${t}">${t}</button>`).join("")}</div>
+else yn(`「${s.name}」を削除しますか？写真と、監理報告書・省エネ・チェックシートの入力もすべて消えます。`).then(ok=>{if(ok){S.sites=S.sites.filter(x=>x.id!==id);dropForms(id);save();render()}})})}
+function dropForms(id){FORMS.forEach(([,,key])=>{try{const d=JSON.parse(localStorage.getItem(key)||"null");if(!d||!d.props||!d.props[id]||Object.keys(d.props).length<2)return;delete d.props[id];if(d.cur===id)d.cur=Object.keys(d.props)[0];localStorage.setItem(key,JSON.stringify(d))}catch(e){}})}
+function open(id){cur=id;tab=kinds().includes("他金物")?"他金物":kinds()[0];location.hash=id;render();scrollTo(0,0)}
+const FORMS=[["kanri","監理報告書","kanri_report_v1"],["shoene","省エネ","shoene_report_v1"],["check","チェックシート","ksheet"]];let sec="photo";
+function secRow(){return `<div class="secs">${[...FORMS.map(([k,l])=>[k,l]),["photo","写真"]].map(([k,l])=>`<button class="sec${sec===k?" on":""}" data-sec="${k}">${l}</button>`).join("")}</div>`}
+function fitFrame(){const f=$("#frm");if(f)f.style.height=Math.max(420,innerHeight-f.getBoundingClientRect().top-8)+"px"}
+addEventListener("resize",fitFrame);
+function detail(a){const s=site();
+if(sec!=="photo"){const F=FORMS.find(x=>x[0]===sec);a.innerHTML=`<div class="bar"><button class="btn ghost" id="bk" aria-label="戻る">←</button><span class="eyebrow">${F[1]}</span><span class="sp"></span></div>
+<div class="name-l">現場名</div><h2 class="name">${esc(s.name)}</h2>${secRow()}<iframe id="frm" title="${F[1]}" src="${F[0]}.html?site=${encodeURIComponent(s.id)}&name=${encodeURIComponent(s.name)}"></iframe>`;
+$("#bk").onclick=()=>{cur=null;location.hash="";render()};a.querySelectorAll("[data-sec]").forEach(b=>b.onclick=()=>{sec=b.dataset.sec;detail(a);scrollTo(0,0)});fitFrame();return}
+mig(s);if(!kinds().includes(tab)&&!SPECIAL.includes(tab))tab=kinds()[0];const ph=s.photos.filter(p=>p.src),named=ph.filter(p=>p.label&&p.label!=="項目名").length;
+a.innerHTML=`<div class="bar"><button class="btn ghost" id="bk" aria-label="戻る">←</button><span class="eyebrow">中間・完了検査用写真</span><span class="sp"></span><span class="st" id="st"></span><span class="st">${named} / ${ph.length} 枚</span><button class="btn ghost" id="xl">⤓ PDF</button></div>
+<div class="name-l">現場名</div><h2 class="name">${esc(s.name)}</h2>${secRow()}
+<div class="tabs">${[...kinds(),...SPECIAL].map(t=>`<button class="tab${t===tab?" on":""}" data-t="${t}">${t==="工種"?"⚙ 工種を編集":t}</button>`).join("")}</div>
 <div id="body"></div>`;paintStatus();
-$("#bk").onclick=()=>{cur=null;location.hash="";render()};$("#xl").onclick=exportPdf;
+$("#bk").onclick=()=>{cur=null;location.hash="";render()};$("#xl").onclick=exportPdf;a.querySelectorAll("[data-sec]").forEach(b=>b.onclick=()=>{sec=b.dataset.sec;detail(a);scrollTo(0,0)});
 a.querySelectorAll(".tab").forEach(b=>b.onclick=()=>{tab=b.dataset.t;detail(a)});body(s)}
 function mig(s){s.groups=s.groups||[];const m={},k=p=>[p.tab,p.fl||"",p.ir||"",p.irM?1:0,p.no||"",p.noM?1:0,p.place||""].join("|");
 s.photos.forEach(p=>{if(p.g&&s.groups.some(g=>g.id===p.g))return;const key=k(p);if(!m[key]){const g={id:uid(),tab:p.tab,fl:p.fl||"",ir:p.ir||"",irM:!!p.irM,no:p.no||"",noM:!!p.noM,place:p.place||""};s.groups.push(g);m[key]=g.id}p.g=m[key]});
@@ -139,6 +150,7 @@ function body(s){const b=$("#body");
 if(tab==="台帳"){const r=s.photos.filter(p=>p.src).map(p=>`<tr><td><img src="${p.src}" alt=""></td><td>${p.tab}</td><td>${esc(placeOf(gOf(s,p)))}</td><td>${esc(p.label||"未設定")}</td><td>${esc(noOf(p))}</td></tr>`).join("");
 b.innerHTML=r?`<div class="sc" style="margin-top:14px"><table><tr><th>写真</th><th>工種</th><th>何通り</th><th>項目名</th><th>何通り（写真）</th></tr>${r}</table></div>`:`<div class="empty">写真がまだありません。</div>`;return}
 if(tab==="項目名")return itemsPage(s);
+if(tab==="工種")return kindsPage(s);
 const TG=tab==="金物";if(!TG&&!s.groups.some(g=>g.tab===tab))s.groups.push({id:uid(),tab,fl:"",ir:"",irM:false,no:"",noM:false,place:""});
 const gs=s.groups.filter(g=>g.tab===tab),sh=s.shape||"tall",cls={tall:"tall",wide:"wide",sq:"sq"}[sh],opts=TG?(ITEMS[tab]||[]).filter(o=>o!=="項目名"):lists()[tab],extra=TG?((S.items&&S.items[tab])||[]):[];
 const cell=(p,i)=>`<div class="cell" data-id="${p.id}"><div class="ph ${cls}">${p.src?`<img src="${p.src}" alt="">`:`<button class="fill" data-fl="${p.id}">＋<br>写真を入れる</button>`}<span class="badge" data-h="${p.id}" aria-label="ドラッグして入れ替え">${String(i+1).padStart(2,"0")}</span><button class="del" data-x="${p.id}" aria-label="削除">🗑<span class="lb"> 削除</span></button>${p.src?`<button class="rep" data-r="${p.id}" aria-label="差し替え">⟳<span class="lb"> 差し替え</span></button>`:""}<button type="button" class="hd" data-h="${p.id}" aria-label="ドラッグして入れ替え">⠿<span class="lb"> 移動</span></button></div>
@@ -160,7 +172,7 @@ Object.assign(ghost.style,{position:"fixed",width:cell.offsetWidth*.6+"px",opaci
 document.body.appendChild(ghost);cell.style.opacity=.4;let tgt=null,tg=null,tb=null,hov=null,hovT=0;
 const clr=()=>{if(tgt)tgt.style.outline="";if(tg)tg.classList.remove("drop");if(tb)tb.style.outline="";tgt=tg=tb=null};
 const mv=e=>{ghost.style.left=e.clientX-cell.offsetWidth*.3+"px";ghost.style.top=e.clientY-30+"px";const el=document.elementFromPoint(e.clientX,e.clientY),t=el?.closest(".cell[data-id]"),g=el?.closest(".grp[data-gid]"),tt=el?.closest(".tab[data-t]");clr();
-if(tt&&WORK.includes(tt.dataset.t)){tb=tt;tt.style.outline="3px solid var(--acc)";const k=tt.dataset.t;if(hov!==k){hov=k;hovT=Date.now()}else if(k!==tab&&Date.now()-hovT>700){tab=k;detail($("#app"));hov=null}return}hov=null;
+if(tt&&kinds().includes(tt.dataset.t)){tb=tt;tt.style.outline="3px solid var(--acc)";const k=tt.dataset.t;if(hov!==k){hov=k;hovT=Date.now()}else if(k!==tab&&Date.now()-hovT>700){tab=k;detail($("#app"));hov=null}return}hov=null;
 if(t){if(t!==cell){tgt=t;t.style.outline="3px solid var(--acc)"}}else if(g){tg=g;g.classList.add("drop")}};
 const up=()=>{removeEventListener("pointermove",mv);removeEventListener("pointerup",up);removeEventListener("pointercancel",up);ghost.remove();cell.style.opacity="";const T=tgt,Gp=tg,Tb=tb;clr();
 const a=s.photos.findIndex(p=>p.id===id),A=s.photos[a];
@@ -200,15 +212,25 @@ let g=s.groups.find(g=>g.tab==="金物"&&g.fl===f&&g.ir===i&&!!g.irM===m);if(!g)
 for(const [k,nm] of numList(nums[key(f,i)]||new Set())){if(s.photos.some(p=>p.g===g.id&&String(p.no)===String(k)&&!!p.noM===nm))continue;const pid=uid();for(let j=0;j<2;j++)s.photos.push({id:uid(),tab:"金物",g:g.id,pair:pid,label:"項目名",src:"",no:String(k),noM:nm});n++}}));
 d.close();if(n){touch(s);body(s)}};
 paint();d.showModal()}
+function kindsPage(s){const b=$("#body"),K=kinds(),re=()=>{touch(s);detail($("#app"))};
+b.innerHTML=`<p class="name-l" style="margin:14px 0 8px">工種ボタンの追加・名前の変更・並べかえ・削除ができます（全部の現場で共通）。「金物」は通りの機能があるので固定です。</p><table>${K.map((n,i)=>`<tr><td>${esc(n)}${n==="金物"?'<span class="name-l">（固定）</span>':""}</td><td style="width:1%;white-space:nowrap"><button class="ic" data-ku="${i}" aria-label="上へ"${i?"":" disabled"}>↑</button><button class="ic" data-kd="${i}" aria-label="下へ"${i<K.length-1?"":" disabled"}>↓</button>${n==="金物"?"":`<button class="ic" data-ke="${i}" aria-label="名前を変更">✎</button><button class="ic" data-kx="${i}" aria-label="削除">🗑</button>`}</td></tr>`).join("")}</table><button class="btn ghost" style="margin-top:10px" id="ka">＋ 工種を追加</button>`;
+const bad=n=>{if(K.includes(n)||SPECIAL.includes(n)){alert("同じ名前の工種があります。");return true}return false};
+$("#ka").onclick=async()=>{const n=await ask("工種を追加","");if(!n||bad(n))return;K.push(n);re()};
+b.querySelectorAll("[data-ku]").forEach(e=>e.onclick=()=>{const i=+e.dataset.ku;if(i<1)return;[K[i-1],K[i]]=[K[i],K[i-1]];re()});
+b.querySelectorAll("[data-kd]").forEach(e=>e.onclick=()=>{const i=+e.dataset.kd;if(i>=K.length-1)return;[K[i+1],K[i]]=[K[i],K[i+1]];re()});
+b.querySelectorAll("[data-ke]").forEach(e=>e.onclick=async()=>{const i=+e.dataset.ke,o=K[i],n=await ask("工種の名前を変更",o);if(!n||n===o||bad(n))return;K[i]=n;
+S.sites.forEach(x=>{x.photos.forEach(p=>{if(p.tab===o)p.tab=n});(x.groups||[]).forEach(g=>{if(g.tab===o)g.tab=n})});
+const L=lists();if(L[o]){L[n]=L[o];delete L[o]}if(S.items&&S.items[o]){S.items[n]=S.items[o];delete S.items[o]}re()});
+b.querySelectorAll("[data-kx]").forEach(e=>e.onclick=()=>{const i=+e.dataset.kx;yn(`「${K[i]}」のボタンを削除しますか？（写真は消えません。同じ名前で追加し直すと戻ります）`).then(ok=>{if(ok){K.splice(i,1);re()}})})}
 function itemsPage(s){const b=$("#body"),L=lists();
-b.innerHTML=`<p class="name-l" style="margin:14px 0 4px">ここで直した項目名は、全部の現場で使われます（金物タブ以外）。</p>`+LT.map(t=>`<section class="grp"><div class="gh"><b class="gl">${t}</b></div><table>${L[t].map((n,i)=>`<tr><td>${esc(n)}</td><td style="width:1%;white-space:nowrap"><button class="ic" data-ie="${t}" data-i="${i}" aria-label="名前を変更">✎</button><button class="ic" data-idel="${t}" data-i="${i}" aria-label="削除">🗑</button></td></tr>`).join("")}</table><button class="btn ghost" style="margin-top:8px" data-ia="${t}">＋ 項目を追加</button></section>`).join("");
+b.innerHTML=`<p class="name-l" style="margin:14px 0 4px">ここで直した項目名は、全部の現場で使われます（金物タブ以外）。</p>`+LTf().map(t=>`<section class="grp"><div class="gh"><b class="gl">${t}</b></div><table>${L[t].map((n,i)=>`<tr><td>${esc(n)}</td><td style="width:1%;white-space:nowrap"><button class="ic" data-ie="${t}" data-i="${i}" aria-label="名前を変更">✎</button><button class="ic" data-idel="${t}" data-i="${i}" aria-label="削除">🗑</button></td></tr>`).join("")}</table><button class="btn ghost" style="margin-top:8px" data-ia="${t}">＋ 項目を追加</button></section>`).join("");
 b.querySelectorAll("[data-ia]").forEach(e=>e.onclick=async()=>{const t=e.dataset.ia,n=await ask(`${t}に項目名を追加`,"");if(n&&!L[t].includes(n)){L[t].push(n);touch(s)}itemsPage(s)});
 b.querySelectorAll("[data-ie]").forEach(e=>e.onclick=async()=>{const t=e.dataset.ie,i=+e.dataset.i,o=L[t][i],n=await ask("項目名を変更",o);if(!n||n===o)return;if(L[t].includes(n)){alert("同じ項目名があります。");return}L[t][i]=n;S.sites.forEach(x=>x.photos.forEach(p=>{if(p.tab===t&&p.label===o)p.label=n}));touch(s);itemsPage(s)});
 b.querySelectorAll("[data-idel]").forEach(e=>e.onclick=()=>{const t=e.dataset.idel,i=+e.dataset.i;yn(`「${L[t][i]}」をリストから削除しますか？（もう付けてある写真の項目名はそのまま残ります）`).then(ok=>{if(ok){L[t].splice(i,1);touch(s);itemsPage(s)}})})}
 function touch(s){s.updated=Date.now();save()}
 const loadImg=src=>new Promise(r=>{const i=new Image();i.onload=()=>r(i);i.src=src});
 async function exportPdf(){const s=site();
-mig(s);const secs=[];WORK.forEach(t=>s.groups.filter(g=>g.tab===t).forEach(g=>{const ps=s.photos.filter(p=>p.g===g.id&&p.src);if(ps.length)secs.push({g,ps})}));
+mig(s);const secs=[];kinds().forEach(t=>s.groups.filter(g=>g.tab===t).forEach(g=>{const ps=s.photos.filter(p=>p.g===g.id&&p.src);if(ps.length)secs.push({g,ps})}));
 if(!secs.length){alert("写真がありません。");return}
 const btn=$("#xl");btn.disabled=true;btn.textContent="作成中…";
 try{const W=1240,H=1754,cw=260,ch={tall:347,wide:195,sq:260}[s.shape||"tall"],rowH=ch+85,HH=60,top=145,bot=H-70,pdf=new window.jspdf.jsPDF({unit:"mm",format:"a4"}),F="'Hiragino Sans','Noto Sans JP','Yu Gothic',sans-serif";
@@ -217,11 +239,11 @@ const items=[];let pg=0,y=top;
 for(const {g,ps} of secs){if(items.length){pg++;y=top}items.push({h:1,pg,y,g});y+=HH;
 ps.forEach((p,i)=>{if(i>0&&i%4===0){y+=rowH;if(y+rowH>bot){pg++;y=top}}items.push({pg,x:70+(i%4)*(cw+20),y,p})});y+=rowH+20}
 const pages=pg+1;let cp=-1;
-for(const it of items){if(it.pg!==cp){cp=it.pg;if(cp)pdf.addPage();T(s.name+"　金物検査",34,"#222",true,70,60);T(`${cp+1} / ${pages}`,24,"#888",false,W-160,68);pdf.setFillColor(192,67,42);pdf.rect(70*u,112*u,(W-140)*u,3*u,"F")}
+for(const it of items){if(it.pg!==cp){cp=it.pg;if(cp)pdf.addPage();T(s.name+"　中間・完了検査用写真",34,"#222",true,70,60);T(`${cp+1} / ${pages}`,24,"#888",false,W-160,68);pdf.setFillColor(192,67,42);pdf.rect(70*u,112*u,(W-140)*u,3*u,"F")}
 if(it.h){T(it.g.tab==="金物"?((it.g.ir?placeOf(it.g)+"通り":placeOf(it.g))||"未設定"):it.g.tab,28,"#222",true,70,it.y,W-140);continue}
 const im=await loadImg(it.p.src),r=Math.max(cw/im.width,ch/im.height),sw=cw/r,sh=ch/r,c=document.createElement("canvas");c.width=cw*K;c.height=ch*K;c.getContext("2d").drawImage(im,(im.width-sw)/2,(im.height-sh)/2,sw,sh,0,0,c.width,c.height);pdf.addImage(c.toDataURL("image/jpeg",.88),"JPEG",it.x*u,it.y*u,cw*u,ch*u);
 const lb=it.p.label&&it.p.label!=="項目名"?it.p.label:"";if(lb)T(lb,21,"#222",false,it.x,it.y+ch+6,cw);if(it.p.tab==="金物"&&noOf(it.p))T(noOf(it.p),21,"#555",false,it.x,it.y+ch+40,cw)}
-const blob=pdf.output("blob"),a=document.createElement("a");a.href=URL.createObjectURL(blob);a.download=`${s.name}_金物検査.pdf`;document.body.appendChild(a);a.click();setTimeout(()=>{a.remove();URL.revokeObjectURL(a.href)},4000)}
+const blob=pdf.output("blob"),a=document.createElement("a");a.href=URL.createObjectURL(blob);a.download=`${s.name}_中間・完了検査用写真.pdf`;document.body.appendChild(a);a.click();setTimeout(()=>{a.remove();URL.revokeObjectURL(a.href)},4000)}
 catch(e){if(e.code!=="declined")alert("PDFを保存できませんでした。")}
 btn.disabled=false;btn.textContent="⤓ PDF"}
 addEventListener("dragover",e=>{if(isFile(e))e.preventDefault()});addEventListener("drop",e=>{if(isFile(e))e.preventDefault()});
