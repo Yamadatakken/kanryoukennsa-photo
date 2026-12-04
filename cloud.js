@@ -1,0 +1,269 @@
+/* 中間・完了検査資料：工務部ドライブ（中継役）とのやりとり、見るだけ／編集、PDF 置き場、物件の削除
+   index.html の S・save・render などをそのまま使う */
+const RELAY_DEFAULT = "https://script.google.com/macros/s/AKfycbzSligJ7e3MYbqYqXpD5O-Tvx-BpQeIgAEXaS3nSmYrh6i1HKaM7_WN0eTTlbJyTRpe/exec";
+const CK = "kensa_cloud";
+let C = (() => { try { return JSON.parse(localStorage.getItem(CK) || "{}") } catch (e) { return {} } })();
+const saveC = () => { try { localStorage.setItem(CK, JSON.stringify(C)) } catch (e) {} };
+const cloudOn = () => !!(C.url && C.key && C.me);
+const me = () => C.me || "";
+const isTouchPad = () => (navigator.maxTouchPoints > 1 && /iPad|Macintosh/.test(navigator.userAgent)) || /iPad|iPhone|Android/.test(navigator.userAgent);
+let MODE = (() => { try { return localStorage.getItem("kensa_mode") } catch (e) { return null } })() || (isTouchPad() ? "view" : "edit");
+const viewMode = () => MODE === "view";
+function setMode(m) { MODE = m; try { localStorage.setItem("kensa_mode", m) } catch (e) {} document.body.classList.toggle("view", m === "view") }
+document.body.classList.toggle("view", viewMode());
+
+/* ---------- 中継役へ送る ---------- */
+async function relay(action, data) {
+  const r = await fetch(C.url, { method: "POST", body: JSON.stringify(Object.assign({ key: C.key, action, by: me() }, data || {})) });
+  const j = await r.json();
+  if (!j.ok) throw new Error(j.error || "送信に失敗しました");
+  return j;
+}
+const b64 = dataUrl => String(dataUrl).split(",")[1] || "";
+const sigOf = src => src ? src.length + ":" + src.slice(-24) : "";
+const blobToB64 = blob => new Promise(r => { const f = new FileReader(); f.onload = () => r(b64(f.result)); f.readAsDataURL(blob) });
+const b64ToBlob = (s, type) => { const bin = atob(s), u = new Uint8Array(bin.length); for (let i = 0; i < bin.length; i++) u[i] = bin.charCodeAt(i); return new Blob([u], { type }) };
+
+/* ---------- 状態表示 ---------- */
+let cloudMsgT;
+function cloudMsg(t, keep) {
+  let e = document.getElementById("cmsg");
+  if (!e) { e = document.createElement("div"); e.id = "cmsg"; document.body.appendChild(e) }
+  e.textContent = t; e.classList.toggle("on", !!t); clearTimeout(cloudMsgT);
+  if (t && !keep) cloudMsgT = setTimeout(() => e.classList.remove("on"), 3500);
+}
+
+/* ---------- 一覧を取ってくる ---------- */
+async function cloudRefreshList() {
+  if (!cloudOn()) return;
+  try {
+    const [L, st] = await Promise.all([relay("listSites"), relay("getSettings")]);
+    const ids = new Set();
+    L.sites.forEach(x => {
+      ids.add(x.id);
+      let s = S.sites.find(y => y.id === x.id);
+      if (!s) { s = { id: x.id, name: x.name, owner: x.owner, updated: x.updated, shape: "tall", photos: [], groups: [], stub: true }; S.sites.push(s) }
+      else if (!s.dirty) { s.name = x.name; s.owner = x.owner; if ((x.updated || 0) > (s.cloudAt || 0)) s.stale = true }
+    });
+    // ドライブから消えた現場（ほかの機械で消した）は、まだ送っていない物以外を外す
+    S.sites = S.sites.filter(s => ids.has(s.id) || !s.cloudAt || s.dirty);
+    mergeSettings(st.settings || {});
+    save(); if (!cur) render();
+  } catch (e) { cloudMsg("ドライブにつながりません（この機械の中のデータを表示中）") }
+}
+function mergeSettings(st) {
+  if (Array.isArray(st.kinds) && st.kinds.length) S.kinds = st.kinds;
+  if (st.lists) S.lists = st.lists;
+  if (st.items) S.items = st.items;
+  if (Array.isArray(st.members)) C.members = st.members, saveC();
+  S.setSig = JSON.stringify({ k: S.kinds, l: S.lists, i: S.items, m: C.members || [] });
+}
+
+/* ---------- 1つの現場を取ってくる ---------- */
+async function cloudOpen(id) {
+  if (!cloudOn()) return;
+  const s = S.sites.find(x => x.id === id); if (!s) return;
+  if (!s.stub && !s.stale && !s.needPhotos) return;
+  if (s.dirty) return;
+  cloudMsg("ドライブから読み込み中…", true);
+  try {
+    const r = await relay("getSite", { id });
+    if (r.site) {
+      const old = new Map((s.photos || []).map(p => [p.id, p]));
+      const site = r.site;
+      site.photos = (site.photos || []).map(p => { const o = old.get(p.id); if (o && o.src && sigOf(o.src) === p.ver) return Object.assign(p, { src: o.src, us: p.ver }); return Object.assign(p, { src: p.ver ? "" : "", us: "" }) });
+      Object.keys(s).forEach(k => delete s[k]); Object.assign(s, site, { cloudAt: site.updated || Date.now() });
+      // 3つの書類
+      FORMS.forEach(([k, , key]) => { const f = (r.forms || {})[k]; if (!f) return; let d = readForm(key); if (!d) { d = { props: {}, cur: id }; if (f.meta) Object.assign(d, f.meta) } d.props = d.props || {}; d.props[id] = f.prop; if (!d.props[d.cur]) d.cur = id; try { localStorage.setItem(key, JSON.stringify(d)) } catch (e) {} });
+      s.formSig = formsSig(id);
+    }
+    const need = s.photos.filter(p => p.ver && !p.src).map(p => p.id);
+    for (let i = 0; i < need.length; i += 8) {
+      cloudMsg(`写真を読み込み中… ${Math.min(i + 8, need.length)} / ${need.length}`, true);
+      const g = await relay("getPhotos", { id, pids: need.slice(i, i + 8) });
+      Object.entries(g.photos || {}).forEach(([pid, d]) => { const p = s.photos.find(x => x.id === pid); if (p) { p.src = "data:image/jpeg;base64," + d; p.us = p.ver } });
+    }
+    delete s.stub; delete s.stale; delete s.needPhotos;
+    save(); cloudMsg("");
+  } catch (e) { s.needPhotos = true; cloudMsg("読み込めませんでした：" + e.message) }
+}
+
+/* ---------- 送る（直したら少し待ってから） ---------- */
+let pushT, pushing = false;
+function cloudDirty(s) {
+  if (!cloudOn() || !s) return;
+  s.dirty = true; if (!s.owner) s.owner = me();
+  clearTimeout(pushT); pushT = setTimeout(cloudPush, 1500);
+}
+function formsSig(id) { return JSON.stringify(FORMS.map(([, , key]) => { const d = readForm(key); return d && d.props && d.props[id] || null })) }
+async function cloudPush() {
+  if (!cloudOn() || pushing) return;
+  pushing = true;
+  try {
+    // 共通の設定
+    const sig = JSON.stringify({ k: S.kinds, l: S.lists, i: S.items, m: C.members || [] });
+    if (sig !== S.setSig) { await relay("putSettings", { settings: { kinds: S.kinds, lists: S.lists, items: S.items, members: C.members || [] } }); S.setSig = sig }
+    for (const s of S.sites.filter(x => x.dirty && !x.stub)) {
+      const up = s.photos.filter(p => p.src && sigOf(p.src) !== p.us);
+      for (let i = 0; i < up.length; i++) {
+        cloudMsg(`ドライブへ送信中… 写真 ${i + 1} / ${up.length}`, true);
+        const p = up[i], v = sigOf(p.src);
+        await relay("putPhoto", { id: s.id, pid: p.id, data: b64(p.src) });
+        p.us = v; p.ver = v;
+      }
+      const now = new Set(s.photos.map(p => p.id)), gone = (s.known || []).filter(x => !now.has(x));
+      if (gone.length) await relay("deletePhotos", { id: s.id, pids: gone });
+      s.known = [...now];
+      const meta = JSON.parse(JSON.stringify(s, (k, v) => (k === "src" || k === "dirty" || k === "known" || k === "formSig" || k === "us") ? undefined : v));
+      const forms = {};
+      FORMS.forEach(([k, , key]) => { const d = readForm(key); if (d && d.props && d.props[s.id]) forms[k] = { prop: d.props[s.id], meta: { tpl: d.tpl || null, fp: d.fp, labs: d.labs, defv: d.defv, v: d.v } } });
+      const r = await relay("putSite", { site: meta, forms });
+      s.cloudAt = r.updated; s.formSig = formsSig(s.id); delete s.dirty;
+    }
+    save(); cloudMsg("✓ ドライブに保存しました"); if (!cur) render();
+  } catch (e) { cloudMsg("ドライブに送れませんでした（あとでもう一度送ります）") }
+  pushing = false;
+  if (S.sites.some(x => x.dirty && !x.stub)) { clearTimeout(pushT); pushT = setTimeout(cloudPush, 15000) }
+}
+addEventListener("online", () => cloudPush());
+// 書類のページを開いている間は、書類の変化を見張る
+setInterval(() => { if (!cloudOn() || !cur) return; const s = site(); if (!s || s.stub) return; const g = formsSig(s.id); if (s.formSig !== undefined && g !== s.formSig) { s.formSig = g; cloudDirty(s) } else if (s.formSig === undefined) s.formSig = g }, 4000);
+
+/* ---------- 設定 ---------- */
+function openSettings() {
+  const d = document.getElementById("cset");
+  const mem = (C.members || []);
+  d.innerHTML = `<b>設定（ドライブにつなぐ）</b>
+  <label>中継役の URL</label><input id="c_url" value="${esc(C.url || RELAY_DEFAULT)}">
+  <label>合言葉</label><input id="c_key" type="password" value="${esc(C.key || "")}">
+  <label>自分の名前（担当者名）</label><input id="c_me" list="c_mem" value="${esc(C.me || "")}" placeholder="例：五十嵐"><datalist id="c_mem">${mem.map(m => `<option value="${esc(m)}">`).join("")}</datalist>
+  <small id="c_ms" style="display:block;min-height:1.5em;color:var(--sub)"></small>
+  <div class="row"><button class="btn ghost" id="c_off">つながない</button><button class="btn ghost" id="c_cn">閉じる</button><button class="btn" id="c_ok">つなぐ</button></div>`;
+  d.showModal();
+  d.querySelector("#c_cn").onclick = () => d.close();
+  d.querySelector("#c_off").onclick = () => { C.key = ""; saveC(); d.close(); render() };
+  d.querySelector("#c_ok").onclick = async () => {
+    const url = d.querySelector("#c_url").value.trim(), key = d.querySelector("#c_key").value, nm = d.querySelector("#c_me").value.trim();
+    const ms = d.querySelector("#c_ms");
+    if (!url || !key || !nm) { ms.textContent = "3つとも入れてください"; return }
+    ms.textContent = "確かめています…";
+    const keep = Object.assign({}, C); Object.assign(C, { url, key, me: nm });
+    try {
+      await relay("ping");
+      C.members = [...new Set([...(C.members || []), nm])]; saveC();
+      // この機械にある現場を、担当を付けてドライブへ送る
+      S.sites.forEach(s => { if (!s.cloudAt && !s.stub) { s.owner = s.owner || nm; s.dirty = true } });
+      S.setSig = ""; save(); d.close(); render();
+      await cloudRefreshList(); cloudPush();
+    } catch (e) { C = keep; saveC(); ms.textContent = "つながりません：" + e.message }
+  };
+}
+
+/* ---------- 一覧の見せ方 ---------- */
+function visibleSites() { return S.sites.filter(s => !cloudOn() || C.all || !s.owner || s.owner === me()) }
+function canDelete(s) { return !cloudOn() || !s.owner || s.owner === me() }
+
+/* ---------- PDF 置き場 ---------- */
+async function pdfList(s) {
+  if (cloudOn()) { const r = await relay("listPdfs", { id: s.id }); return r.pdfs.map(p => ({ id: p.fileId, name: p.name, created: p.created, by: p.by, size: p.size })) }
+  return (s.pdfs || []).map(p => ({ id: p.id, name: p.name, created: p.created, by: p.by, size: p.size }));
+}
+async function pdfPut(s, name, blob) {
+  name = String(name).replace(/[\\/:*?"<>|]/g, "_");
+  if (cloudOn()) { await relay("putPdf", { id: s.id, name, data: await blobToB64(blob) }); return }
+  const data = await new Promise(r => { const f = new FileReader(); f.onload = () => r(f.result); f.readAsDataURL(blob) });
+  s.pdfs = (s.pdfs || []).filter(p => p.name !== name.replace(/\.pdf$/i, "") + ".pdf");
+  s.pdfs.unshift({ id: uid(), name: name.replace(/\.pdf$/i, "") + ".pdf", created: Date.now(), by: me(), size: blob.size, data }); touch(s);
+}
+async function pdfGet(s, id) {
+  if (cloudOn()) { const r = await relay("getPdf", { fileId: id }); return { name: r.name, blob: b64ToBlob(r.data, "application/pdf") } }
+  const p = (s.pdfs || []).find(x => x.id === id); return { name: p.name, blob: b64ToBlob(b64(p.data), "application/pdf") };
+}
+async function pdfDel(s, id) {
+  if (cloudOn()) { await relay("deletePdf", { fileId: id }); return }
+  s.pdfs = (s.pdfs || []).filter(x => x.id !== id); touch(s);
+}
+async function pdfPage(s) {
+  const b = $("#body");
+  b.innerHTML = `<div class="tools"><span class="eyebrow" style="letter-spacing:.05em">この現場の PDF</span>${viewMode() ? "" : `<button class="btn" id="pa1">＋ PDFを入れる</button>`}</div><div id="pdl" class="pdl"><div class="empty">読み込み中…</div></div>${viewMode() ? "" : `<p class="name-l">PDF をこの画面にドラッグ＆ドロップしても入れられます。写真・書類の「PDFにして保存」をすると、ここにも自動で入ります。</p>`}`;
+  const paint = async () => {
+    let L = [];
+    try { L = await pdfList(s) } catch (e) { $("#pdl").innerHTML = `<div class="empty">読み込めませんでした：${esc(e.message)}</div>`; return }
+    $("#pdl").innerHTML = L.length ? L.map(p => `<div class="pdr" data-p="${p.id}"><span class="pi">PDF</span><span class="pn"><b>${esc(p.name)}</b><small>${fmt(p.created)}${p.by ? "　" + esc(p.by) : ""}${p.size ? "　" + (p.size / 1048576).toFixed(1) + "MB" : ""}</small></span>${viewMode() ? "" : `<button class="ic" data-pd="${p.id}" aria-label="削除">🗑</button>`}</div>`).join("") : `<div class="empty">PDF はまだありません。</div>`;
+    b.querySelectorAll(".pdr").forEach(e => e.onclick = async ev => {
+      const del = ev.target.closest("[data-pd]");
+      if (del) { ev.stopPropagation(); if (await yn("この PDF を削除しますか？")) { await pdfDel(s, del.dataset.pd); paint() } return }
+      cloudMsg("PDF を開いています…", true);
+      try { const g = await pdfGet(s, e.dataset.p); cloudMsg(""); showPdf(g.name, g.blob) } catch (err) { cloudMsg("開けませんでした：" + err.message) }
+    });
+  };
+  const add = async fs => { fs = [...fs].filter(f => /pdf$/i.test(f.type) || /\.pdf$/i.test(f.name)); if (!fs.length) return; for (let i = 0; i < fs.length; i++) { cloudMsg(`PDF を入れています… ${i + 1} / ${fs.length}`, true); try { await pdfPut(s, fs[i].name, fs[i]) } catch (e) { cloudMsg("入れられませんでした：" + e.message); return } } cloudMsg("✓ PDF を入れました"); paint() };
+  if (!viewMode()) {
+    $("#pa1").onclick = () => { const i = document.createElement("input"); i.type = "file"; i.accept = "application/pdf,.pdf"; i.multiple = true; i.onchange = () => add(i.files); i.click() };
+    b.ondragover = e => { if (isFile(e)) e.preventDefault() }; b.ondrop = e => { if (!isFile(e)) return; e.preventDefault(); add(e.dataTransfer.files) };
+  }
+  paint();
+}
+function showPdf(name, blob) {
+  const url = URL.createObjectURL(blob), d = document.getElementById("cpdf");
+  d.innerHTML = `<div class="pvh"><b>${esc(name)}</b><span class="sp"></span><a class="btn ghost" href="${url}" target="_blank" rel="noopener" download="${esc(name)}">開く・保存</a><button class="btn" id="pvx">閉じる</button></div><iframe src="${url}" title="${esc(name)}"></iframe>`;
+  d.showModal(); d.querySelector("#pvx").onclick = () => { d.close(); setTimeout(() => URL.revokeObjectURL(url), 1000) };
+}
+// 写真・書類で作った PDF を、その現場の PDF 置き場にも入れる
+window.kensaPdf = async (name, blob) => { const s = site(); if (!s) return; try { await pdfPut(s, name, blob); cloudMsg("✓ PDF 置き場にも入れました") } catch (e) { cloudMsg("PDF 置き場に入れられませんでした") } };
+
+/* ---------- 物件を消す（先に全部 PDF にして保存） ---------- */
+function formCapture(file, id) {
+  return new Promise(res => {
+    const f = document.createElement("iframe"); f.style.cssText = "position:fixed;left:-3000px;top:0;width:900px;height:1200px;opacity:0";
+    let done = false; const fin = v => { if (done) return; done = true; window.kensaCap = null; setTimeout(() => f.remove(), 500); res(v) };
+    window.kensaCap = (name, blob) => fin({ name, blob });
+    f.onload = () => hookFrame(f, true);
+    f.src = `${file}.html?site=${encodeURIComponent(id)}&cap=1`; document.body.appendChild(f);
+    setTimeout(() => fin(null), 90000);
+  });
+}
+async function deleteSiteFlow(s) {
+  if (!canDelete(s)) { alert("消せるのは担当者（" + s.owner + "）だけです"); return }
+  if (!await choose(`「${s.name}」を消します。先に写真・書類・PDF を全部 PDF にして、ドライブの保管フォルダとこの機械に保存してから消します。`, "PDFにしてから消す", "やめる")) return;
+  const files = [], folder = `${s.name}_${ymd()}`;
+  try {
+    if (cloudOn()) { s.stale = true; await cloudOpen(s.id) }
+    if (s.photos.some(p => p.src)) { cloudMsg("写真を PDF にしています…", true); const blob = await makePhotoPdf(s); if (blob) files.push({ name: `${s.name}_中間・完了検査用写真.pdf`, blob }) }
+    for (const [k, l, key] of FORMS) { const d = readForm(key); if (!d || !d.props || !d.props[s.id]) continue; cloudMsg(`${l}を PDF にしています…`, true); const r = await formCapture(k, s.id); if (r) files.push({ name: `${s.name}_${l}.pdf`, blob: r.blob }) }
+    const stored = await pdfList(s);
+    for (let i = 0; i < stored.length; i++) { cloudMsg(`PDF 置き場の中身を集めています… ${i + 1} / ${stored.length}`, true); const g = await pdfGet(s, stored[i].id); files.push({ name: "PDF置き場/" + g.name, blob: g.blob, stored: true }) }
+    if (!files.length) { if (!await choose("PDF にできる中身がありませんでした。このまま消しますか？", "消す", "やめる")) { cloudMsg(""); return } }
+    else {
+      cloudMsg("ZIP にまとめています…", true);
+      const zip = await makeZip(files), a = document.createElement("a"); a.href = URL.createObjectURL(zip); a.download = `${folder}_資料.zip`; document.body.appendChild(a); a.click(); setTimeout(() => { a.remove(); URL.revokeObjectURL(a.href) }, 4000);
+      if (cloudOn()) {
+        const gen = files.filter(f => !f.stored);
+        for (let i = 0; i < gen.length; i++) { cloudMsg(`ドライブの保管フォルダへ送っています… ${i + 1} / ${gen.length}`, true); await relay("archivePut", { folder, name: gen[i].name, data: await blobToB64(gen[i].blob) }) }
+        await relay("archiveCopyPdfs", { id: s.id, folder });
+      }
+      cloudMsg("");
+      if (!await choose(`「${folder}_資料.zip」を保存しました${cloudOn() ? "（ドライブの「完了した物件（保管）」にも入れました）" : ""}。保存できましたか？「はい」で物件を消します。`, "はい、消す", "やめる")) return;
+    }
+    if (cloudOn()) await relay("deleteSite", { id: s.id });
+    S.sites = S.sites.filter(x => x.id !== s.id); dropForms(s.id); save(); cur = null; location.hash = ""; render(); cloudMsg("✓ 消しました");
+  } catch (e) { cloudMsg("途中で止まりました：" + e.message + "（物件は消していません）", true) }
+}
+
+/* ---------- ZIP（圧縮なし。名前は UTF-8） ---------- */
+const CRC = (() => { const t = new Uint32Array(256); for (let n = 0; n < 256; n++) { let c = n; for (let k = 0; k < 8; k++) c = c & 1 ? 0xEDB88320 ^ (c >>> 1) : c >>> 1; t[n] = c >>> 0 } return t })();
+const crc32 = u => { let c = 0xFFFFFFFF; for (let i = 0; i < u.length; i++) c = CRC[(c ^ u[i]) & 255] ^ (c >>> 8); return (c ^ 0xFFFFFFFF) >>> 0 };
+async function makeZip(files) {
+  const enc = new TextEncoder(), parts = [], cen = []; let off = 0;
+  const d = new Date(), dt = ((d.getHours() << 11) | (d.getMinutes() << 5) | (d.getSeconds() >> 1)), dd = (((d.getFullYear() - 1980) << 9) | ((d.getMonth() + 1) << 5) | d.getDate());
+  for (const f of files) {
+    const data = new Uint8Array(await f.blob.arrayBuffer()), nm = enc.encode(f.name), crc = crc32(data);
+    const h = new DataView(new ArrayBuffer(30)); h.setUint32(0, 0x04034b50, true); h.setUint16(4, 20, true); h.setUint16(6, 0x0800, true); h.setUint16(8, 0, true); h.setUint16(10, dt, true); h.setUint16(12, dd, true); h.setUint32(14, crc, true); h.setUint32(18, data.length, true); h.setUint32(22, data.length, true); h.setUint16(26, nm.length, true); h.setUint16(28, 0, true);
+    parts.push(h.buffer, nm, data);
+    const c = new DataView(new ArrayBuffer(46)); c.setUint32(0, 0x02014b50, true); c.setUint16(4, 20, true); c.setUint16(6, 20, true); c.setUint16(8, 0x0800, true); c.setUint16(10, 0, true); c.setUint16(12, dt, true); c.setUint16(14, dd, true); c.setUint32(16, crc, true); c.setUint32(20, data.length, true); c.setUint32(24, data.length, true); c.setUint16(28, nm.length, true); c.setUint32(42, off, true);
+    cen.push(c.buffer, nm); off += 30 + nm.length + data.length;
+  }
+  const csz = cen.reduce((a, x) => a + (x.byteLength || x.length), 0), e = new DataView(new ArrayBuffer(22));
+  e.setUint32(0, 0x06054b50, true); e.setUint16(8, files.length, true); e.setUint16(10, files.length, true); e.setUint32(12, csz, true); e.setUint32(16, off, true);
+  return new Blob([...parts, ...cen, e.buffer], { type: "application/zip" });
+}

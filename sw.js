@@ -1,8 +1,8 @@
 // 中間・完了検査資料 オフライン用の仕組み
 // 画面（html）：ネットがあれば最新版を取る。ネットがない・3秒で返事がない時は保存してある版を出す。
 // そのほかのファイル：保存してある版をすぐ使い、裏で新しい版に入れかえておく。
-const CACHE = "kensa-v2";
-const FILES = ["./", "./kanri.html", "./shoene.html", "./check.html",
+const CACHE = "kensa-v3";
+const FILES = ["./", "./kanri.html", "./shoene.html", "./check.html", "./cloud.js",
   "./jspdf.umd.min.js", "./pdf-lib.min.js", "./manifest.webmanifest",
   "./icon-192.png", "./icon-512.png", "./icon-maskable-512.png", "./apple-touch-icon.png"];
 

@@ -1,0 +1,121 @@
+<!doctype html>
+<html lang="ja"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>案A の流れ</title>
+<style>
+:root{--bg:#f7f5f0;--card:#fff;--ink:#222;--sub:#6b665e;--line:#ddd6ca;--acc:#c0432a;--blue:#2d6cb5;--green:#2b7a57}
+body{margin:0;background:var(--bg);color:var(--ink);font-family:"Hiragino Sans","Noto Sans JP","Yu Gothic",sans-serif;line-height:1.7}
+.w{max-width:900px;margin:0 auto;padding:16px}
+h1{font-size:22px;margin:8px 0 4px}h2{font-size:18px;margin:28px 0 8px;border-left:6px solid var(--acc);padding-left:10px}
+.c{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:14px 16px;margin:10px 0}
+svg{width:100%;height:auto;display:block}
+.small{font-size:13px;color:var(--sub)}
+ol{padding-left:22px;margin:6px 0}li{margin:4px 0}
+.tag{display:inline-block;background:var(--acc);color:#fff;border-radius:6px;padding:0 8px;font-size:13px;margin-right:6px}
+.tag.b{background:var(--blue)}.tag.g{background:var(--green)}
+table{border-collapse:collapse;width:100%;font-size:14px}td,th{border:1px solid var(--line);padding:6px 8px;text-align:left}th{background:#f1ede5}
+</style></head><body><div class="w">
+<h1>案A：工務部ドライブ＋中継役 の流れ</h1>
+<p class="small">中継役＝Google Apps Script（工務部アドレスの中で動く小さなプログラム）。アプリとドライブの間でデータを受け渡しする。</p>
+
+<h2>全体の図</h2>
+<div class="c">
+<svg viewBox="0 0 860 470" role="img" aria-label="4人のパソコンとiPadが同じアプリから中継役を通して工務部のGoogleドライブに保存する図">
+<defs><marker id="a" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0L10,5L0,10z" fill="#555"/></marker></defs>
+<!-- people -->
+<g font-size="14" text-anchor="middle">
+<rect x="20" y="20" width="200" height="190" rx="12" fill="#fff" stroke="#ddd6ca"/>
+<text x="120" y="45" font-weight="700">4人（それぞれの機械）</text>
+<rect x="40" y="60" width="160" height="36" rx="8" fill="#eef3fb" stroke="#2d6cb5"/><text x="120" y="83">会社のPC（入力）</text>
+<rect x="40" y="104" width="160" height="36" rx="8" fill="#eef3fb" stroke="#2d6cb5"/><text x="120" y="127">iPad（基本は見るだけ）</text>
+<rect x="40" y="148" width="160" height="36" rx="8" fill="#eef3fb" stroke="#2d6cb5"/><text x="120" y="171">ほかの3人も同じ</text>
+<!-- app -->
+<rect x="290" y="45" width="190" height="140" rx="12" fill="#fff4f1" stroke="#c0432a" stroke-width="2"/>
+<text x="385" y="75" font-weight="700">アプリ</text>
+<text x="385" y="98" font-size="13">中間・完了検査資料</text>
+<text x="385" y="120" font-size="12" fill="#6b665e">yamadatakken.github.io</text>
+<text x="385" y="145" font-size="12">名前を選ぶ（最初だけ）</text>
+<text x="385" y="165" font-size="12">合言葉を入れる（最初だけ）</text>
+<!-- relay -->
+<rect x="545" y="45" width="130" height="140" rx="12" fill="#fff" stroke="#2b7a57" stroke-width="2"/>
+<text x="610" y="80" font-weight="700">中継役</text>
+<text x="610" y="102" font-size="12">Apps Script</text>
+<text x="610" y="125" font-size="12">工務部アドレス</text>
+<text x="610" y="142" font-size="12">の名前で動く</text>
+<text x="610" y="165" font-size="12" fill="#c0432a">合言葉を確かめる</text>
+<!-- drive -->
+<rect x="710" y="20" width="135" height="190" rx="12" fill="#f0f7f3" stroke="#2b7a57"/>
+<text x="777" y="48" font-weight="700">工務部の</text><text x="777" y="68" font-weight="700">Googleドライブ</text>
+<text x="777" y="98" font-size="12">中間・完了検査資料/</text>
+<text x="777" y="120" font-size="12">└ A様邸/</text>
+<text x="777" y="140" font-size="12">　 写真・書類</text>
+<text x="777" y="160" font-size="12">　 PDF/</text>
+<text x="777" y="185" font-size="12" fill="#6b665e">（15GB まで無料）</text>
+</g>
+<line x1="220" y1="115" x2="286" y2="115" stroke="#555" stroke-width="2" marker-end="url(#a)" marker-start="url(#a)"/>
+<line x1="480" y1="115" x2="541" y2="115" stroke="#555" stroke-width="2" marker-end="url(#a)" marker-start="url(#a)"/>
+<line x1="675" y1="115" x2="706" y2="115" stroke="#555" stroke-width="2" marker-end="url(#a)" marker-start="url(#a)"/>
+<!-- flow -->
+<g font-size="14">
+<rect x="20" y="250" width="820" height="200" rx="12" fill="#fff" stroke="#ddd6ca"/>
+<text x="40" y="280" font-weight="700">ある日の使い方</text>
+<circle cx="52" cy="310" r="13" fill="#c0432a"/><text x="52" y="315" fill="#fff" text-anchor="middle" font-size="13">1</text>
+<text x="76" y="315">会社のPCで現場を開き、写真や書類を入れる →「保存」で中継役へ送られる</text>
+<circle cx="52" cy="345" r="13" fill="#c0432a"/><text x="52" y="350" fill="#fff" text-anchor="middle" font-size="13">2</text>
+<text x="76" y="350">中継役が、工務部のドライブの「A様邸」フォルダにしまう</text>
+<circle cx="52" cy="380" r="13" fill="#2d6cb5"/><text x="52" y="385" fill="#fff" text-anchor="middle" font-size="13">3</text>
+<text x="76" y="385">現場で iPad を開く → 中継役から最新を取ってくる → 見るだけで表示</text>
+<circle cx="52" cy="415" r="13" fill="#2d6cb5"/><text x="52" y="420" fill="#fff" text-anchor="middle" font-size="13">4</text>
+<text x="76" y="420">直したい時だけ［編集］に切りかえ → 保存すると、PCで開いた時もその内容になる</text>
+</g>
+</svg>
+</div>
+
+<h2>だれが何を使うか</h2>
+<div class="c"><table>
+<tr><th>もの</th><th>使う人</th><th>役目</th></tr>
+<tr><td>工務部のGmail</td><td>りゅうさん（最初の準備だけ）</td><td>データの置き場（ドライブ）と、中継役の持ち主</td></tr>
+<tr><td>4人の個人Gmail</td><td>アプリでは使わない</td><td>ドライブの中身を直接見たい人だけ、フォルダを共有してもらう</td></tr>
+<tr><td>合言葉</td><td>4人とも</td><td>アプリに最初に1回入れる。知らない人は中継役を使えない</td></tr>
+<tr><td>名前の選択</td><td>4人とも</td><td>最初に「自分の名前」を選ぶ。一覧は自分の担当だけ表示（「全員」で切りかえ）</td></tr>
+</table>
+<p class="small">工務部アドレスのパスワードは、4人に教える必要はない（アプリは合言葉だけで使える）。</p>
+</div>
+
+<h2>最初の準備（りゅうさんが1回だけ）</h2>
+<div class="c"><ol>
+<li>工務部の Gmail で Google ドライブを開き、「中間・完了検査資料」フォルダを作る（Claude が手順を案内）。</li>
+<li>工務部の Gmail で Apps Script を開き、Claude が作った中継役のプログラムを貼りつけて「デプロイ」（公開）する。</li>
+<li>出てきた中継役の URL と合言葉を、アプリの「設定」に入れる。</li>
+<li>4人の名前をアプリに登録する。</li>
+<li>今あるデータ（各自の機械の中の現場）は「⤓ 書き出し」→ 新しい仕組みで「読み込み」してドライブに移す。</li>
+</ol></div>
+
+<h2>PDF の入れ方</h2>
+<div class="c">
+<p><span class="tag">新しく付くボタン</span>現場の上のボタンが［監理報告書］［省エネ］［チェックシート］［写真］［<b>PDF</b>］の5つになる。</p>
+<p><b>A. アプリで作った PDF を入れる</b></p>
+<ol>
+<li>写真・監理報告書・省エネ・チェックシートで「PDFにして保存」を押す。</li>
+<li>「この現場のPDF置き場にも入れる」にチェックが付いていれば、自動でその現場の PDF 置き場に入る（ダウンロードもされる）。</li>
+</ol>
+<p><b>B. ほかの PDF（図面・確認済証など）を入れる</b></p>
+<ol>
+<li>現場の［PDF］を開いて「＋ PDFを入れる」を押す。</li>
+<li><span class="tag b">PC</span>ファイルを選ぶ画面で PDF を選ぶ。PDF をその画面にドラッグ＆ドロップしてもOK。</li>
+<li><span class="tag g">iPad</span>「ファイル」アプリの中から選ぶ。メールや LINE で届いた PDF は、先に「共有」→「"ファイル"に保存」しておくと選べる。</li>
+</ol>
+<p><b>C. 見る</b></p>
+<ol>
+<li>［PDF］の一覧で名前を押すと、その場で開く（iPad でも拡大できる）。</li>
+<li>一覧には入れた日・入れた人が出る。消すのは［編集］モードの時だけ。</li>
+</ol>
+<p class="small">PDF は工務部のドライブの「現場名/PDF」フォルダに入るので、ドライブから直接見ることもできる。</p>
+</div>
+
+<h2>まだ確かめること</h2>
+<div class="c small">
+・Apps Script の1日に使える回数の上限（4人なら足りる見込み）<br>
+・大きな写真や PDF を中継役で送るときの大きさの上限（写真は小さくしてから送る予定）<br>
+・2人が同じ現場を同時に直したときは、あとから保存した方が残る（同時に直さない約束にする）
+</div>
+</div></body></html>
