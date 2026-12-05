@@ -237,38 +237,24 @@ async function deleteSiteFlow(s) {
     if (s.photos.some(p => p.src)) { cloudMsg("写真を PDF にしています…", true); const blob = await makePhotoPdf(s); if (blob) files.push({ name: `${s.name}_中間・完了検査用写真.pdf`, blob }) }
     for (const [k, l, key] of FORMS) { const d = readForm(key); if (!d || !d.props || !d.props[s.id]) continue; cloudMsg(`${l}を PDF にしています…`, true); const r = await formCapture(k, s.id); if (r) files.push({ name: `${s.name}_${l}.pdf`, blob: r.blob }) }
     const stored = await pdfList(s);
-    for (let i = 0; i < stored.length; i++) { cloudMsg(`PDF 置き場の中身を集めています… ${i + 1} / ${stored.length}`, true); const g = await pdfGet(s, stored[i].id); files.push({ name: "PDF置き場/" + g.name, blob: g.blob, stored: true }) }
+    for (let i = 0; i < stored.length; i++) { cloudMsg(`PDF 置き場の中身を集めています… ${i + 1} / ${stored.length}`, true); if (files.some(f => f.name === stored[i].name)) continue; const g = await pdfGet(s, stored[i].id); files.push({ name: g.name, blob: g.blob, stored: true }) }
     if (!files.length) { if (!await choose("PDF にできる中身がありませんでした。このまま消しますか？", "消す", "やめる")) { cloudMsg(""); return } }
     else {
-      cloudMsg("ZIP にまとめています…", true);
-      const zip = await makeZip(files), a = document.createElement("a"); a.href = URL.createObjectURL(zip); a.download = `${folder}_資料.zip`; document.body.appendChild(a); a.click(); setTimeout(() => { a.remove(); URL.revokeObjectURL(a.href) }, 4000);
+      for (let i = 0; i < files.length; i++) {
+        cloudMsg(`この機械に PDF を保存しています… ${i + 1} / ${files.length}`, true);
+        const a = document.createElement("a"); a.href = URL.createObjectURL(files[i].blob); a.download = files[i].name; document.body.appendChild(a); a.click();
+        const h = a.href; setTimeout(() => { a.remove(); URL.revokeObjectURL(h) }, 60000);
+        await new Promise(res => setTimeout(res, 700));
+      }
       if (cloudOn()) {
         const gen = files.filter(f => !f.stored);
         for (let i = 0; i < gen.length; i++) { cloudMsg(`ドライブの保管フォルダへ送っています… ${i + 1} / ${gen.length}`, true); await relay("archivePut", { folder, name: gen[i].name, data: await blobToB64(gen[i].blob) }) }
         await relay("archiveCopyPdfs", { id: s.id, folder });
       }
       cloudMsg("");
-      if (!await choose(`「${folder}_資料.zip」を保存しました${cloudOn() ? "（ドライブの「完了した物件（保管）」にも入れました）" : ""}。保存できましたか？「はい」で物件を消します。`, "はい、消す", "やめる")) return;
+      if (!await choose(`PDF を ${files.length} 個、この機械の「ダウンロード」に保存しました${cloudOn() ? "（ドライブの「完了した物件（保管）」にも入れました）" : ""}。保存できましたか？「はい」で物件を消します。`, "はい、消す", "やめる")) return;
     }
     if (cloudOn()) await relay("deleteSite", { id: s.id });
     S.sites = S.sites.filter(x => x.id !== s.id); dropForms(s.id); save(); cur = null; location.hash = ""; render(); cloudMsg("✓ 消しました");
   } catch (e) { cloudMsg("途中で止まりました：" + e.message + "（物件は消していません）", true) }
-}
-
-/* ---------- ZIP（圧縮なし。名前は UTF-8） ---------- */
-const CRC = (() => { const t = new Uint32Array(256); for (let n = 0; n < 256; n++) { let c = n; for (let k = 0; k < 8; k++) c = c & 1 ? 0xEDB88320 ^ (c >>> 1) : c >>> 1; t[n] = c >>> 0 } return t })();
-const crc32 = u => { let c = 0xFFFFFFFF; for (let i = 0; i < u.length; i++) c = CRC[(c ^ u[i]) & 255] ^ (c >>> 8); return (c ^ 0xFFFFFFFF) >>> 0 };
-async function makeZip(files) {
-  const enc = new TextEncoder(), parts = [], cen = []; let off = 0;
-  const d = new Date(), dt = ((d.getHours() << 11) | (d.getMinutes() << 5) | (d.getSeconds() >> 1)), dd = (((d.getFullYear() - 1980) << 9) | ((d.getMonth() + 1) << 5) | d.getDate());
-  for (const f of files) {
-    const data = new Uint8Array(await f.blob.arrayBuffer()), nm = enc.encode(f.name), crc = crc32(data);
-    const h = new DataView(new ArrayBuffer(30)); h.setUint32(0, 0x04034b50, true); h.setUint16(4, 20, true); h.setUint16(6, 0x0800, true); h.setUint16(8, 0, true); h.setUint16(10, dt, true); h.setUint16(12, dd, true); h.setUint32(14, crc, true); h.setUint32(18, data.length, true); h.setUint32(22, data.length, true); h.setUint16(26, nm.length, true); h.setUint16(28, 0, true);
-    parts.push(h.buffer, nm, data);
-    const c = new DataView(new ArrayBuffer(46)); c.setUint32(0, 0x02014b50, true); c.setUint16(4, 20, true); c.setUint16(6, 20, true); c.setUint16(8, 0x0800, true); c.setUint16(10, 0, true); c.setUint16(12, dt, true); c.setUint16(14, dd, true); c.setUint32(16, crc, true); c.setUint32(20, data.length, true); c.setUint32(24, data.length, true); c.setUint16(28, nm.length, true); c.setUint32(42, off, true);
-    cen.push(c.buffer, nm); off += 30 + nm.length + data.length;
-  }
-  const csz = cen.reduce((a, x) => a + (x.byteLength || x.length), 0), e = new DataView(new ArrayBuffer(22));
-  e.setUint32(0, 0x06054b50, true); e.setUint16(8, files.length, true); e.setUint16(10, files.length, true); e.setUint32(12, csz, true); e.setUint32(16, off, true);
-  return new Blob([...parts, ...cen, e.buffer], { type: "application/zip" });
 }
