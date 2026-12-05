@@ -160,7 +160,7 @@ function openSettings() {
 }
 
 /* ---------- 担当者の色 ---------- */
-const OWNER_COLORS = [["庄田", "#222222"], ["小浦", "#6b7a2a"], ["竹中", "#2e8b57"], ["五十嵐", "#7b4fa8"]];
+const OWNER_COLORS = [["庄田", "var(--own-black)"], ["小浦", "#6b7a2a"], ["竹中", "#2e8b57"], ["五十嵐", "#7b4fa8"]];
 function ownerColor(n) { n = String(n || "").replace(/[\s　]/g, ""); const c = OWNER_COLORS.find(([k]) => n.includes(k)); return c ? c[1] : "" }
 function whoStyle(n) { const c = ownerColor(n); return c ? `background:${c};color:#fff;box-shadow:inset 0 0 0 1px rgba(255,255,255,.3)` : "" }
 
