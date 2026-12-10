@@ -1,0 +1,293 @@
+<!DOCTYPE html>
+<html lang="ja"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>使い方 | 中間・完了検査資料</title>
+<style>
+:root{--bg:#f9f7f3;--card:#fff;--ink:#222;--sub:#6f6a61;--line:#e6e2da;--acc:#c0432a;--warn:#c62828;--warnbg:#fff1ef;--note:#fff8e6}
+@media (prefers-color-scheme:dark){:root{--bg:#1c1b19;--card:#262522;--ink:#eee;--sub:#a29d93;--line:#38362f;--warnbg:#3a2320;--note:#3a331f}}
+*{box-sizing:border-box}html{scroll-behavior:smooth;scroll-padding-top:64px}
+body{margin:0;background:var(--bg);color:var(--ink);font-family:"Hiragino Sans","Noto Sans JP","Yu Gothic",system-ui,sans-serif;line-height:1.8;font-size:16px;-webkit-text-size-adjust:100%}
+.top{position:sticky;top:0;z-index:5;background:var(--bg);border-bottom:1px solid var(--line);display:flex;align-items:center;gap:10px;padding:10px 16px;padding-top:max(10px,env(safe-area-inset-top))}
+.top h1{font-size:18px;margin:0;flex:1}.top a{color:var(--ink);text-decoration:none;border:1px solid var(--line);background:var(--card);border-radius:10px;padding:6px 12px;font-size:14px}
+.w{max-width:860px;margin:0 auto;padding:12px 16px 80px}
+.toc{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:12px 16px;margin:8px 0 18px}.toc ol{list-style:none;margin:6px 0 0;padding-left:0;columns:2;column-gap:24px}.toc li{margin:2px 0;break-inside:avoid}.toc a{color:var(--ink)}.toc a.w{color:var(--warn);font-weight:700}
+@media (max-width:620px){.toc ol{columns:1}}
+section{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:6px 18px 14px;margin:14px 0}
+h2{font-size:20px;margin:12px 0 8px;padding-left:10px;border-left:6px solid var(--acc)}
+h3{font-size:16.5px;margin:16px 0 4px}
+section.warn{background:var(--warnbg);border:2px solid var(--warn)}section.warn h2{color:var(--warn);border-color:var(--warn)}
+ul,ol{padding-left:22px;margin:4px 0}li{margin:3px 0}
+table{border-collapse:collapse;width:100%;font-size:15px;margin:8px 0}td,th{border:1px solid var(--line);padding:6px 8px;text-align:left;vertical-align:top}th{background:var(--bg)}
+figure{margin:12px 0}figure img{display:block;max-width:100%;max-height:560px;width:auto;object-fit:contain;margin:0 auto;height:auto;border:1px solid var(--line);border-radius:10px;cursor:zoom-in;background:#fff}figure.ill img{border:0;cursor:default;margin:0 auto;max-width:640px;width:100%}
+figcaption{font-size:13px;color:var(--sub);text-align:center;margin-top:4px}figcaption:empty{display:none}
+.note{background:var(--note);border-radius:10px;padding:8px 12px;margin:10px 0}
+a{color:var(--acc)}
+#zoom{position:fixed;inset:0;background:rgba(0,0,0,.85);display:none;align-items:center;justify-content:center;z-index:20;padding:10px}#zoom.on{display:flex}#zoom img{max-width:100%;max-height:100%}
+.back{display:inline-block;margin:6px 0 0;font-size:13px;color:var(--sub)}
+</style></head><body>
+<div class="top"><h1>使い方</h1><a href="#top" onclick="scrollTo(0,0);return false">目次へ</a><a href="./" id="close">✕ 閉じる</a></div>
+<div class="w" id="top">
+<nav class="toc"><b>目次</b><ol><li><a href="#s0">0. このアプリでできること</a></li><li><a href="#s1">1. どの書類を使うか（検査の種類で選ぶ）</a></li><li><a href="#s2">2. 最初の準備（1回だけ）</a></li><li><a href="#s3">3. 現場一覧の見方</a></li><li><a href="#s4">4. 現場の中のボタン</a></li><li><a href="#s5">5. 写真の入れ方</a></li><li><a href="#s6">6. 金物の写真（金物ボタン）</a></li><li><a href="#s7">7. 台帳と写真の PDF</a></li><li><a href="#s8">8. 監理報告書（市役所の検査）</a></li><li><a href="#s9">9. 省エネ（市役所の検査）</a></li><li><a href="#s10">10. チェックシート（住宅センターの検査）</a></li><li><a href="#warn" class=w>⚠ 大事な注意：「この内容を初期値として記憶」は押さない</a></li><li><a href="#s11">11. PDF 置き場</a></li><li><a href="#s12">12. iPad で見る</a></li><li><a href="#s13">13. iPad に保存する（電波のない所で見る）</a></li><li><a href="#s14">14. 物件を消す（担当者だけ）</a></li><li><a href="#s15">15. 困ったとき</a></li></ol></nav>
+<section id="s0"><h2>0. このアプリでできること</h2>
+<ul>
+<li>現場ごとに「監理報告書・省エネ・チェックシート・写真・PDF」の5つを、まとめて入れておけるアプリです。</li>
+<li>会社の PC で入れた内容を、iPad やほかの3人の機械でも、同じように見られます（工務部の Google ドライブに保存されます）。</li>
+<li>アプリの URL：<a href="https://yamadatakken.github.io/kanryoukennsa-photo/">https://yamadatakken.github.io/kanryoukennsa-photo/</a></li>
+</ul>
+<figure class="ill"><img src="help/ill_01.png" width="1200" height="560" alt=""><figcaption></figcaption></figure>
+</section>
+<section id="s1"><h2>1. どの書類を使うか（検査の種類で選ぶ）</h2>
+<table><tr><th>検査を受ける所</th><th>使う書類</th></tr><tr><td>市役所の検査（加賀市・七尾市・輪島市 など）</td><td>監理報告書 ＋ 省エネ</td></tr><tr><td>住宅センターの検査</td><td>チェックシート</td></tr></table>
+<ul>
+<li>チェックシートを使うときは、上の「出力と一括操作」の所で、検査の種類を選びます。</li>
+<ul>
+<li>中間検査 →「中間検査（1〜3面のみ）」</li>
+<li>完了検査 →「完了検査（全6面）」</li>
+</ul>
+<li>写真は、どちらの検査でも使います。</li>
+</ul>
+<figure class="ill"><img src="help/ill_02.png" width="1200" height="680" alt=""><figcaption></figcaption></figure>
+</section>
+<section id="s2"><h2>2. 最初の準備（1回だけ）</h2>
+<h3>アプリを開く</h3>
+<ul>
+<li>PC（Chrome / Edge）：URL を開いて「お気に入り」に入れます。アドレスバーの右に「インストール」のマークが出たら、押してください。アプリのように開けます。</li>
+<li>iPad（Safari）：URL を開きます。次に、共有ボタン（□に↑）を押し、「ホーム画面に追加」→「追加」を押します。次からは、ホーム画面のアイコンから開きます。</li>
+</ul>
+<h3>ドライブにつなぐ</h3>
+<ol>
+<li>一覧の上の「⚙ ドライブにつなぐ」を押します。</li>
+<li>「中継役の URL」は、最初から入っています。そのままにします。</li>
+<li>「合言葉」を入れます（合言葉はりゅうさんに聞いてください。説明書には書きません）。</li>
+<li>「自分の名前」を入れます。庄田・小浦・竹中・五十嵐 の書き方で入れます。</li>
+<li>「つなぐ」を押します。ボタンが「⚙ 自分の名前（ドライブ）」に変われば OK です。</li>
+</ol>
+<figure class=""><img src="help/02_settings.jpg" width="1100" height="770" alt="⚙ を押した画面"><figcaption>⚙ を押した画面</figcaption></figure>
+<p class="note">⚠ PC と iPad では、同じ名前を入れてください。名前がちがうと「自分の担当」に出ません。</p>
+</section>
+<section id="s3"><h2>3. 現場一覧の見方</h2>
+<ul>
+<li>「自分の担当」：自分の現場だけ出ます。「全員」：4人分ぜんぶ出ます。</li>
+<li>担当者ごとに色が付きます：庄田＝黒、小浦＝オリーブ、竹中＝ミドリ、五十嵐＝紫。</li>
+<li>☁ ＝ドライブに入っています。「送信待ち」＝まだ送れていません（ネットにつながると、自動で送ります）。</li>
+<li>「＋ 現場を追加」：新しい現場を作ります。作った人が担当者になります。</li>
+<li>✎：現場の名前を直します。🗑：消します（担当者だけに出ます。くわしくは 14章）。</li>
+<li>「⤓ 全部書き出す」「⤒ 読み込む」：予備の控えを作るときと、前のアプリのデータを入れるときに使います。</li>
+</ul>
+<figure class=""><img src="help/01_list.jpg" width="1100" height="770" alt="現場一覧"><figcaption>現場一覧</figcaption></figure>
+<h3>Google ドライブに入る件数</h3>
+<ul>
+<li>工務部の Google ドライブには、約150件程度まで、現場を保存できます。</li>
+<li>終わった現場は、14章のやり方で消していきます（消す前に PDF にして保管されます）。</li>
+</ul>
+</section>
+<section id="s4"><h2>4. 現場の中のボタン</h2>
+<p>現場を開くと、上に5つのボタンが並びます：［監理報告書］［省エネ］［チェックシート］［写真］［PDF］。</p>
+<p>押すと、その現場の書類・写真・PDF に切りかわります。</p>
+<figure class=""><img src="help/03_photo_tab.jpg" width="1100" height="323" alt="現場の中のボタンと工種ボタン"><figcaption>現場の中のボタンと工種ボタン</figcaption></figure>
+</section>
+<section id="s5"><h2>5. 写真の入れ方</h2>
+<h3>工種を選ぶ</h3>
+<ul>
+<li>［写真］を押すと、工種のボタン（改良工事・基礎工事・…・内装）が並びます。入れたい工種を押します。</li>
+<li>「⚙ 工種を編集」を使うと、工種のボタンを足したり、消したり、並べかえたりできます。</li>
+</ul>
+<h3>写真を入れる</h3>
+<ul>
+<li>「＋ 写真を追加」を押して、写真を選びます（何枚でも、一度に選べます）。</li>
+<li>PC なら、写真をこの枠にドラッグ＆ドロップしても入ります。</li>
+<li>空の枠は、「＋ 写真を入れる」を押すと、その枠に入ります。</li>
+</ul>
+<figure class=""><img src="help/05_photo_add.jpg" width="1100" height="770" alt="＋ 写真を追加"><figcaption>＋ 写真を追加</figcaption></figure>
+<h3>写真の下の項目名</h3>
+<ul>
+<li>写真の下の欄で、項目名（筋交い柱頭 など）を選びます。</li>
+<li>リストにないときは、「＋ 項目を追加…」で足せます。足した項目は、次から選べます。</li>
+<li>「項目名」ボタンのページでは、工種ごとの項目名を、まとめて直せます。</li>
+</ul>
+<h3>写真の上のボタン</h3>
+<ul>
+<li>⟳ 差し替え：別の写真に入れかえます。</li>
+<li>🗑 削除：その写真（枠）を消します。</li>
+<li>⠿ 移動：押したままドラッグすると、写真の順番を入れかえられます。ドラッグしたまま、上の工種のボタンの上で少し止めると、その工種に切りかわります。そこへ写真を移せます。</li>
+</ul>
+<figure class=""><img src="help/04_photo_cells.jpg" width="1100" height="770" alt="写真の枠のボタン"><figcaption>写真の枠のボタン</figcaption></figure>
+<figure class="ill"><img src="help/ill_03.png" width="1200" height="580" alt=""><figcaption></figcaption></figure>
+<h3>枠の形</h3>
+<ul>
+<li>「縦長・横長・正方形」から選びます。その現場の全部の写真の枠が、同じ形になります。</li>
+</ul>
+</section>
+<section id="s6"><h2>6. 金物の写真（金物ボタン）</h2>
+<p>金物だけは、「何通り」ごとにまとめます。</p>
+<ol>
+<li>「＋ 通りを追加」を押します。</li>
+<li>階（1F・2F）、又、いろは を選びます。→「1F い通り」のようになります。</li>
+<li>その通りの下に、写真を入れます。写真は <b>2枚1組</b>（柱頭と柱脚）で入ります。片方しかないときは、もう片方を 🗑 で消してかまいません。</li>
+<li>写真の下で、番号（1〜20）と「又」を選びます。</li>
+</ol>
+<h3>通り芯一括（まとめて作る）</h3>
+<ol>
+<li>「通り芯一括」を押します。</li>
+<li>階を選んで、いろは を押します：1回＝通り、2回＝又通り、3回＝やめる。</li>
+<li>選んだ通りの下に出る番号を、押して選びます。「番号」の段は 1・2…、「又」の段は 又1・又2… です（もう一度押すとやめます。いくつでも選べます）。</li>
+<li>「追加」を押すと、選んだ通りと番号の枠が、まとめてできます。</li>
+</ol>
+<figure class=""><img src="help/06_kanamono.jpg" width="1100" height="770" alt="金物の通り"><figcaption>金物の通り</figcaption></figure>
+<figure class=""><img src="help/07_bulk.jpg" width="1100" height="770" alt="通り芯一括"><figcaption>通り芯一括</figcaption></figure>
+</section>
+<section id="s7"><h2>7. 台帳と写真の PDF</h2>
+<ul>
+<li>「台帳」：入れた写真の一覧表です（工種・何通り・項目名）。抜けがないか確かめるときに使います。</li>
+<li>写真の画面の右上にある「⤓ PDF」：写真を PDF にします。ダウンロードされて、その現場の PDF 置き場にも、自動で入ります。</li>
+</ul>
+<figure class=""><img src="help/08_daicho.jpg" width="1100" height="770" alt="台帳"><figcaption>台帳</figcaption></figure>
+</section>
+<section id="s8"><h2>8. 監理報告書（市役所の検査）</h2>
+<h3>入れ方</h3>
+<ul>
+<li>第1面は、上の入力欄に打つと、下の用紙に入ります。入力欄は、報告日・報告者・建築主・設計者・施工者・確認の年月日と番号・建築物の概要です。</li>
+<li>第2・3面は、下の用紙を直接タップします。</li>
+<ul>
+<li>日付欄（／）をタップ → 確認日を入れます（6/1 のように入れます）。</li>
+<li>A・B・C をタップ → 丸がつきます。</li>
+<li>□適・□非該当 をタップ → チェックがつきます。</li>
+<li>どれも、もう一度タップすると消えます。</li>
+<li>照合内容の欄をダブルタップ → 消す線が引かれます（もう一度ダブルタップすると消えます）。</li>
+<li>第3面「その他」の空き行 → 照合内容の欄をタップして、文字を入れます。</li>
+</ul>
+</ul>
+<h3>出力と一括操作</h3>
+<ul>
+<li>日付を選んで「空の日付欄に一括入力」を押すと、空いている確認日に、まとめて入ります。</li>
+<li>「全行の『適』にチェック」「日付をすべて消す」「丸・チェックをすべて消す」というボタンもあります。</li>
+<li>「PDFにして保存」を押すと、PDF ができます（PDF 置き場にも、自動で入ります）。</li>
+</ul>
+<figure class=""><img src="help/10_kanri_top.jpg" width="1100" height="770" alt="監理報告書の入力"><figcaption>監理報告書の入力</figcaption></figure>
+<figure class=""><img src="help/10_kanri_ops.jpg" width="1100" height="393" alt="出力と一括操作"><figcaption>出力と一括操作</figcaption></figure>
+</section>
+<section id="s9"><h2>9. 省エネ（市役所の検査）</h2>
+<ul>
+<li>用紙を、直接タップします。</li>
+<ul>
+<li>A・B・C → 丸がつきます。適・不適 → 丸がつきます（もう一度タップすると消えます）。</li>
+<li>「照合を行った設計図書」の欄 → 図書の名前を入れます（改行して、3行まで入れられます）。</li>
+<li>A・B・C の下の点の行 → C のときの書類の名前を入れます（2行まで入れられます）。</li>
+<li>報告事項の欄をダブルタップ → 消す線が引かれます。</li>
+</ul>
+<li>「全行の『適』に丸」「空の日付欄に一括入力」「PDFにして保存」は、監理報告書と同じです。</li>
+</ul>
+<figure class=""><img src="help/12_shoene_top.jpg" width="1100" height="770" alt="省エネの入力"><figcaption>省エネの入力</figcaption></figure>
+<figure class=""><img src="help/12_shoene_ops.jpg" width="1100" height="307" alt="出力と一括操作"><figcaption>出力と一括操作</figcaption></figure>
+</section>
+<section id="s10"><h2>10. チェックシート（住宅センターの検査）</h2>
+<h3>まず検査の種類を選ぶ</h3>
+<ul>
+<li>「出力と一括操作」の一番左で選びます。</li>
+<ul>
+<li>中間検査 →「中間検査（1〜3面のみ）」</li>
+<li>完了検査 →「完了検査（全6面）」</li>
+</ul>
+</ul>
+<h3>入れ方</h3>
+<ul>
+<li>現場の情報（確認番号・申請者氏名・工事施工者など）を、上の欄に入れます。</li>
+<li>下の用紙を、タップします。</li>
+<ul>
+<li>タイトルの「中間」「完了」 → 丸がつきます。</li>
+<li>日付欄 → 6/1 のように入れます（年を省くと、今年になります。8/6/1 と入れると、年も入ります）。</li>
+<li>A・B・C や「適」 → 丸がつきます（もう一度タップすると消えます）。</li>
+</ul>
+<li>下の用紙を、ダブルタップします。</li>
+<ul>
+<li>検査内容の行 → 線で消します。</li>
+<li>4面④・5/6面⑥の【　】 → 表全体に斜線が入ります。</li>
+<li>⑥の項目名（外皮・暖房設備など） → その項目に斜線が入ります。</li>
+</ul>
+</ul>
+<h3>工事監理者の氏名</h3>
+<ul>
+<li><b>チェックシートの「工事監理者」の氏名は、西田君に手書きで書いてもらいます。</b> アプリでは入れません。</li>
+</ul>
+<figure class=""><img src="help/14_check_top.jpg" width="1100" height="770" alt="チェックシートの入力"><figcaption>チェックシートの入力</figcaption></figure>
+<figure class=""><img src="help/14_check_ops.jpg" width="1100" height="351" alt="出力と一括操作（左で中間・完了を選ぶ）"><figcaption>出力と一括操作（左で中間・完了を選ぶ）</figcaption></figure>
+</section>
+<section id="warn" class="warn"><h2>⚠ 大事な注意：「この内容を初期値として記憶」は押さない</h2>
+<ul>
+<li>監理報告書・省エネ・チェックシートの「出力と一括操作」に、<b>「この内容を初期値として記憶」</b> というボタンがあります。</li>
+<li><b>このボタンは、押さないでください。</b> 押すと、今の現場の内容が「初期値」として覚えられます。そうなると、その機械で次に新しい現場を作ったとき、最初からこの現場の内容が入ってしまいます。</li>
+<li>今の初期値（報告者・設計者・施工者・A/B/C など）は、そのまま使います。</li>
+</ul>
+<figure class=""><img src="help/10_kanri_ops_red.jpg" width="1100" height="393" alt="赤い丸のボタンは押さない"><figcaption>赤い丸のボタンは押さない</figcaption></figure>
+<figure class="ill"><img src="help/ill_04.png" width="1200" height="560" alt=""><figcaption></figcaption></figure>
+</section>
+<section id="s11"><h2>11. PDF 置き場</h2>
+<ul>
+<li>現場の［PDF］を押すと、その現場の PDF の一覧が出ます。</li>
+<li>アプリで作った PDF（写真・書類の「PDFにして保存」）は、自動で入ります。</li>
+<li>図面・確認済証などは、「＋ PDFを入れる」で入れます。</li>
+<ul>
+<li>PC：ファイルを選びます。この画面にドラッグ＆ドロップしてもかまいません。</li>
+<li>iPad：「ファイル」アプリの中から選びます。メールや LINE で届いた PDF は、先に「共有」→「"ファイル"に保存」で、保存しておきます。</li>
+</ul>
+<li>名前を押すと、開きます。消せるのは「編集」のときだけです（🗑）。</li>
+</ul>
+<figure class=""><img src="help/09_pdf.jpg" width="1100" height="770" alt="PDF 置き場"><figcaption>PDF 置き場</figcaption></figure>
+</section>
+<section id="s12"><h2>12. iPad で見る</h2>
+<ul>
+<li>iPad は、最初から「👁 見るだけ」になっています。さわっても、中身は変わりません。</li>
+<li>写真を押すと、大きく出ます（もう一度押すと閉じます）。</li>
+<li>直したいときだけ、右上の「👁 見るだけ」を押して、「✎ 編集」にします。直したら、「見るだけ」に戻します。</li>
+<li>同じ現場を、2人で同時に直さないでください（あとから送った方が残ります）。</li>
+</ul>
+<figure class=""><img src="help/21_ipad_view.jpg" width="810" height="1080" alt="iPad：見るだけ"><figcaption>iPad：見るだけ</figcaption></figure>
+<figure class=""><img src="help/22_ipad_zoom.jpg" width="810" height="1080" alt="写真を押すと大きく出る"><figcaption>写真を押すと大きく出る</figcaption></figure>
+</section>
+<section id="s13"><h2>13. iPad に保存する（電波のない所で見る）</h2>
+<p><b>Wi-Fi 版の iPad は、現場で電波がありません。出かける前に、会社の Wi-Fi で準備します。</b></p>
+<h3>写真・書類を iPad に入れておく</h3>
+<ol>
+<li>会社の Wi-Fi で、ホーム画面のアイコンからアプリを開きます。</li>
+<li>現場で見たい現場を、1つずつ開きます。「読み込み中…」が消えるまで待ちます。</li>
+<li>これで、電波がなくても、その現場の写真・監理報告書・省エネ・チェックシートが見られます。</li>
+</ol>
+<h3>PDF を iPad に保存する</h3>
+<ul>
+<li>PDF 置き場の PDF は、電波がないと開けません。</li>
+<li>会社で PDF 置き場から開き、「開く・保存」→ 共有ボタン →「"ファイル"に保存」を押して、iPad の「ファイル」アプリに入れておきます。</li>
+</ul>
+<h3>守ること</h3>
+<ul>
+<li>アプリは、必ずホーム画面のアイコンから開きます（Safari だけで開くと、しばらく使わないときに、中身が消えることがあります）。</li>
+<li>初めてのときは、会社で Wi-Fi を切って、開けるかどうか一度ためしておきます。</li>
+<li>一度も開いていない現場は、電波がないと開けません。</li>
+<li>いちばん手軽なのは、スマホのテザリングで iPad をつなぐことです（全部使えます）。</li>
+</ul>
+<figure class="ill"><img src="help/ill_05.png" width="1200" height="580" alt=""><figcaption></figcaption></figure>
+</section>
+<section id="s14"><h2>14. 物件を消す（担当者だけ）</h2>
+<ol>
+<li>一覧の 🗑 →「PDFにしてから消す」を押します。</li>
+<li>写真・監理報告書・省エネ・チェックシート・PDF 置き場の中身が、自動で PDF になります。</li>
+<li>PDF が1つずつ、その機械の「ダウンロード」に保存されます。ドライブの「完了した物件（保管）」にも入ります。</li>
+<ul>
+<li>PC で「複数のファイルをダウンロード」と聞かれたら、「許可」を押します。</li>
+</ul>
+<li>「保存できましたか？」と出ます。「はい、消す」を押すと、消えます。</li>
+<li>消す作業は、PC でするのがおすすめです。</li>
+<li>ドライブの現場フォルダは、ゴミ箱に入ります。30日間は戻せます。PDF は、保管フォルダとダウンロードに、ずっと残ります。</li>
+</ol>
+</section>
+<section id="s15"><h2>15. 困ったとき</h2>
+<table><tr><th>こんな時</th><th>こうする</th></tr><tr><td>「合言葉がちがいます」「つながりません」</td><td>合言葉を入れ直します。だめなら、りゅうさんに聞きます</td></tr><tr><td>「送信待ち」が消えない</td><td>ネットにつながっているか確かめます。アプリを開き直すと、もう一度送ります</td></tr><tr><td>自分の現場が出ない</td><td>⚙ の名前が、現場の名前の札と同じか確かめます</td></tr><tr><td>iPad で直せない</td><td>右上が「見るだけ」になっています。「編集」にします</td></tr><tr><td>🗑 が出ない</td><td>担当者ではないか、「見るだけ」になっています</td></tr><tr><td>現場で写真が出ない</td><td>出かける前に開いておいた現場しか、見られません（13章）</td></tr><tr><td>アプリが古いまま</td><td>閉じて、開き直します（2回開き直すと、新しい版になります）</td></tr></table>
+</section>
+</div>
+<div id="zoom"><img alt=""></div>
+<script>
+// アプリの中（枠の中）で開いた時は「閉じる」で枠を閉じる
+const inFrame=window.parent!==window;document.getElementById("close").onclick=e=>{if(inFrame){e.preventDefault();parent.postMessage("help-close","*")}};
+const go=()=>{const t=location.hash&&document.getElementById(location.hash.slice(1));if(t)t.scrollIntoView()};addEventListener("load",go);addEventListener("hashchange",go);
+const z=document.getElementById("zoom");document.querySelectorAll("figure:not(.ill) img").forEach(i=>i.onclick=()=>{z.querySelector("img").src=i.src;z.classList.add("on")});z.onclick=()=>z.classList.remove("on");
+</script>
+</body></html>
