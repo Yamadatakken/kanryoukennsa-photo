@@ -36,7 +36,7 @@ small{opacity:.75}.hz{background:#ffe60040}.hz:hover{background:#ffe60099}
 <div class="r" style="margin-top:8px"><button class="p" id="ex">PDFにして保存</button><small id="ms" role="status"></small></div>
 <small>第1面は上の入力欄に打つと用紙に入ります。第2・3面は用紙を直接タップ：日付欄（／）＝確認日を入力（6/1）／A・B・C＝丸／□適・□非該当＝チェック（どれももう一度で解除）／第3面「その他」の空き行は照合内容の欄をタップして文字を入力。確認を行う照合内容の欄をダブルタップ＝消す線（もう一度で解除）。</small><div id="ntw" style="margin-top:6px"></div></div>
 <div id="pages"></div>
-<div class="c f"><h2>バックアップ</h2><div class="r"><button id="kb" class="p">バックアップを保存</button><button id="kt">文字で表示（コピー用）</button></div><label>バックアップから戻す（ファイルを選ぶ）</label><input type="file" id="kf" accept=".json,.txt"><label>または、バックアップの文字を貼り付け</label><textarea id="kx" style="width:100%;height:70px;font-size:11px;box-sizing:border-box"></textarea><div class="r" style="margin-top:6px"><button id="kr">貼り付けた内容を戻す</button></div><small>戻すときは、今ある物件は消さず、バックアップの物件を追加します。</small></div>
+<div class="c f"><h2>バックアップ</h2><div class="r"><button id="kb" class="p">バックアップを保存</button><button id="kt">文字で表示（コピー用）</button></div><label>バックアップから戻す（ファイルを選ぶ）</label><input type="file" id="kf"><label>または、バックアップの文字を貼り付け</label><textarea id="kx" style="width:100%;height:70px;font-size:11px;box-sizing:border-box"></textarea><div class="r" style="margin-top:6px"><button id="kr">貼り付けた内容を戻す</button></div><small>戻すときは、今ある物件は消さず、バックアップの物件を追加します。</small></div>
 </div>
 <div id="mdl" class="mo"><div class="c" style="margin:0;width:min(92vw,340px)"><h2>確認日（手入力）</h2><div class="r"><input id="my" type="text" inputmode="numeric" placeholder="例 6/1" style="width:150px"><b id="pv"></b></div><small>6/1 や 0601 のように入れます</small><div class="r" style="margin-top:10px"><button class="p" id="mok">決定</button><button id="mcl">消す</button><button id="mca">閉じる</button></div></div></div>
 <div id="tml" class="mo"><div class="c" style="margin:0;width:min(92vw,380px)"><h2 id="tt"></h2><textarea id="tx" style="width:100%;box-sizing:border-box;font-size:16px"></textarea><small id="tn"></small><div class="r" style="margin-top:10px"><button class="p" id="tok">決定</button><button id="tcl">消す</button><button id="tca">閉じる</button></div></div></div>
@@ -167,7 +167,7 @@ buildFields();plist();build();save();addEventListener("resize",draw);document.fo
 ;(function(){const q=new URLSearchParams(location.search),sid=q.get("site");if(!sid)return;
 const card=$("pl").closest(".c");[...card.children].forEach(e=>e.style.display="none");
 const box=document.createElement("div");box.innerHTML='<h2 style="margin:0 0 4px">この現場の入力です</h2><b id="emn"></b><div id="eml" class="r" style="margin-top:8px"></div><small id="emm"></small>';card.append(box);$("emn").textContent=q.get("name")||"";
-const showOld=()=>{const old=Object.keys(S.props).filter(k=>!/^s/.test(k)),w=$("eml");w.innerHTML="";if(!old.length)return;
+const showOld=()=>{const known=new Set(((window.parent!==window&&parent.S&&parent.S.sites)||[]).map(x=>x.id)),old=Object.keys(S.props).filter(k=>k!==sid&&!known.has(k)),w=$("eml");w.innerHTML="";if(!old.length)return;
 const sel=document.createElement("select");old.forEach(k=>{const o=document.createElement("option");o.value=k;o.textContent=NAME(S.props[k]);sel.append(o)});
 const b=document.createElement("button");b.textContent="この現場につなぐ";b.onclick=()=>{const k=sel.value;if(!confirm("「"+NAME(S.props[k])+"」の内容を、この現場の入力に入れかえますか？（今この現場に入っている内容は消えます）"))return;LINK(k);showOld();$("emm").textContent="つなぎました"};
 const l=document.createElement("small");l.textContent="以前の物件（バックアップから戻したもの）：";w.append(l,sel,b)};

@@ -92,7 +92,7 @@ async function cloudOpen(id) {
 let pushT, pushing = false;
 function cloudDirty(s) {
   if (!cloudOn() || !s) return;
-  s.dirty = true; if (!s.owner) s.owner = me();
+  s.dirty = true; s.updated = Date.now(); if (!s.owner) s.owner = me();
   clearTimeout(pushT); pushT = setTimeout(cloudPush, 1500);
 }
 function formsSig(id) { return JSON.stringify(FORMS.map(([, , key]) => { const d = readForm(key); return d && d.props && d.props[id] || null })) }
@@ -127,7 +127,18 @@ async function cloudPush() {
 }
 addEventListener("online", () => cloudPush());
 // 書類のページを開いている間は、書類の変化を見張る
-setInterval(() => { if (!cloudOn() || !cur) return; const s = site(); if (!s || s.stub) return; const g = formsSig(s.id); if (s.formSig !== undefined && g !== s.formSig) { s.formSig = g; cloudDirty(s) } else if (s.formSig === undefined) s.formSig = g }, 4000);
+// 見るだけの時は、開いただけで変わった分は送らない（ほかの人の新しい内容を古い内容で上書きしないため）
+function formsWatch() {
+  if (!cloudOn() || !cur) return; const s = site(); if (!s || s.stub) return;
+  const g = formsSig(s.id);
+  if (s.formSig === undefined || viewMode()) { s.formSig = g; return }
+  if (g !== s.formSig) { s.formSig = g; cloudDirty(s); save() }
+}
+setInterval(formsWatch, 3000);
+// 画面を閉じる・別の書類や一覧へ移る時も、すぐ確かめて送る
+addEventListener("pagehide", () => { formsWatch(); cloudPush() });
+document.addEventListener("visibilitychange", () => { if (document.hidden) { formsWatch(); cloudPush() } else if (cloudOn() && !cur) cloudRefreshList() });
+document.addEventListener("click", e => { if (e.target.closest("[data-sec],#bk")) formsWatch() }, true);
 
 /* ---------- 設定 ---------- */
 function openSettings() {
