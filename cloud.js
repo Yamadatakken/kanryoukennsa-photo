@@ -68,9 +68,15 @@ function mergeSettings(st) {
 }
 
 /* ---------- 1つの現場を取ってくる ---------- */
-async function cloudOpen(id) {
+const photoJobs = new Map();   // 写真を裏で読み込み中の現場（id → 作業）
+const loadingPids = new Set(); // まだ届いていない写真の id（画面に「読み込み中…」を出す）
+// opt.bg が true の時：現場の情報が届いたらすぐ返す（写真は裏で読み込む）。消す時など、全部ほしい時は付けない
+async function cloudOpen(id, opt) {
   if (!cloudOn()) return;
+  const bg = !!(opt && opt.bg);
   const s = S.sites.find(x => x.id === id); if (!s) return;
+  const running = photoJobs.get(id);
+  if (running) { if (!bg) await running; return }
   if (!s.stub && !s.stale && !s.needPhotos) return;
   if (s.dirty) return;
   cloudMsg("ドライブから読み込み中…", true);
@@ -85,18 +91,47 @@ async function cloudOpen(id) {
       FORMS.forEach(([k, , key]) => { const f = (r.forms || {})[k]; if (!f) return; let d = readForm(key); if (!d) { d = { props: {}, cur: id }; if (f.meta) Object.assign(d, f.meta) } d.props = d.props || {}; d.props[id] = f.prop; if (!d.props[d.cur]) d.cur = id; try { localStorage.setItem(key, JSON.stringify(d)) } catch (e) {} });
       s.formSig = formsSig(id);
     }
-    const need = s.photos.filter(p => p.ver && !p.src).map(p => p.id);
-    const batches = []; for (let i = 0; i < need.length; i += 8) batches.push(need.slice(i, i + 8));
-    let got = 0;
-    cloudMsg(`写真を読み込み中… 0 / ${need.length}`, true);
+    if (bg) {
+      // 現場の画面を先に出す。写真は裏で読み込んで、届いた分から画面に出す
+      s.needPhotos = true;
+      photoJobs.set(id, cloudLoadPhotos(id).finally(() => photoJobs.delete(id)));
+      return;
+    }
+    await cloudLoadPhotos(id);
+  } catch (e) { s.needPhotos = true; cloudMsg("読み込めませんでした：" + e.message) }
+}
+// 写真を8枚ずつ、3本同時に読み込む。失敗しても例外は投げず、画面に出して needPhotos を残す（次に開いた時にやり直す）
+async function cloudLoadPhotos(id) {
+  const s = S.sites.find(x => x.id === id); if (!s) return;
+  const need = s.photos.filter(p => p.ver && !p.src).map(p => p.id);
+  const batches = []; for (let i = 0; i < need.length; i += 8) batches.push(need.slice(i, i + 8));
+  need.forEach(x => loadingPids.add(x));
+  let got = 0;
+  if (need.length) cloudMsg(`写真を読み込み中… 0 / ${need.length}`, true);
+  try {
     await pool(batches, PAR, async b => {
       const g = await relay("getPhotos", { id, pids: b });
-      Object.entries(g.photos || {}).forEach(([pid, d]) => { const p = s.photos.find(x => x.id === pid); if (p) { p.src = "data:image/jpeg;base64," + d; p.us = p.ver } });
+      const cs = S.sites.find(x => x.id === id);
+      if (cs) Object.entries(g.photos || {}).forEach(([pid, d]) => { const p = cs.photos.find(x => x.id === pid); if (p && !p.src) { p.src = "data:image/jpeg;base64," + d; p.us = p.ver } });
+      b.forEach(x => loadingPids.delete(x));
       got += b.length; cloudMsg(`写真を読み込み中… ${got} / ${need.length}`, true);
+      cloudRepaint(id);
     });
     delete s.stub; delete s.stale; delete s.needPhotos;
     save(); cloudMsg("");
-  } catch (e) { s.needPhotos = true; cloudMsg("読み込めませんでした：" + e.message) }
+  } catch (e) { s.needPhotos = true; save(); cloudMsg("読み込めませんでした：" + e.message) }
+  finally { need.forEach(x => loadingPids.delete(x)); cloudRepaint(id) }
+}
+// 届いた写真を画面に出す。その現場の写真の画面を見ている時だけ。文字を入れている最中や、ウィンドウが開いている間は待つ
+let repT;
+function cloudRepaint(id) {
+  clearTimeout(repT);
+  repT = setTimeout(function go() {
+    if (typeof cur === "undefined" || cur !== id || (typeof sec !== "undefined" && sec !== "photo")) return;
+    const ae = document.activeElement;
+    if ((ae && /^(INPUT|TEXTAREA|SELECT)$/.test(ae.tagName)) || document.querySelector("dialog[open]")) { repT = setTimeout(go, 1500); return }
+    const y = window.scrollY; render(); window.scrollTo(0, y);
+  }, 250);
 }
 
 /* ---------- 送る（直したら少し待ってから） ---------- */
