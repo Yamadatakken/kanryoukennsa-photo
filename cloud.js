@@ -21,6 +21,14 @@ async function relay(action, data) {
 }
 const b64 = dataUrl => String(dataUrl).split(",")[1] || "";
 const sigOf = src => src ? src.length + ":" + src.slice(-24) : "";
+/* n本ずつ同時に走らせる（1つ失敗したら新しい分は始めず、走っている分が終わってからエラーを返す） */
+async function pool(items, n, fn) {
+  let i = 0, err = null;
+  const w = async () => { while (!err && i < items.length) { const k = i++; try { await fn(items[k], k) } catch (e) { err = err || e } } };
+  await Promise.all(Array.from({ length: Math.min(n, items.length) }, w));
+  if (err) throw err;
+}
+const PAR = 3; // 同時に呼ぶ数（増やしすぎるとGoogle側で止まることがある）
 const blobToB64 = blob => new Promise(r => { const f = new FileReader(); f.onload = () => r(b64(f.result)); f.readAsDataURL(blob) });
 const b64ToBlob = (s, type) => { const bin = atob(s), u = new Uint8Array(bin.length); for (let i = 0; i < bin.length; i++) u[i] = bin.charCodeAt(i); return new Blob([u], { type }) };
 
@@ -78,11 +86,14 @@ async function cloudOpen(id) {
       s.formSig = formsSig(id);
     }
     const need = s.photos.filter(p => p.ver && !p.src).map(p => p.id);
-    for (let i = 0; i < need.length; i += 8) {
-      cloudMsg(`写真を読み込み中… ${Math.min(i + 8, need.length)} / ${need.length}`, true);
-      const g = await relay("getPhotos", { id, pids: need.slice(i, i + 8) });
+    const batches = []; for (let i = 0; i < need.length; i += 8) batches.push(need.slice(i, i + 8));
+    let got = 0;
+    cloudMsg(`写真を読み込み中… 0 / ${need.length}`, true);
+    await pool(batches, PAR, async b => {
+      const g = await relay("getPhotos", { id, pids: b });
       Object.entries(g.photos || {}).forEach(([pid, d]) => { const p = s.photos.find(x => x.id === pid); if (p) { p.src = "data:image/jpeg;base64," + d; p.us = p.ver } });
-    }
+      got += b.length; cloudMsg(`写真を読み込み中… ${got} / ${need.length}`, true);
+    });
     delete s.stub; delete s.stale; delete s.needPhotos;
     save(); cloudMsg("");
   } catch (e) { s.needPhotos = true; cloudMsg("読み込めませんでした：" + e.message) }
@@ -105,12 +116,14 @@ async function cloudPush() {
     if (sig !== S.setSig) { await relay("putSettings", { settings: { kinds: S.kinds, lists: S.lists, items: S.items, members: C.members || [] } }); S.setSig = sig }
     for (const s of S.sites.filter(x => x.dirty && !x.stub)) {
       const up = s.photos.filter(p => p.src && sigOf(p.src) !== p.us);
-      for (let i = 0; i < up.length; i++) {
-        cloudMsg(`ドライブへ送信中… 写真 ${i + 1} / ${up.length}`, true);
-        const p = up[i], v = sigOf(p.src);
+      let sent = 0;
+      if (up.length) cloudMsg(`ドライブへ送信中… 写真 0 / ${up.length}`, true);
+      await pool(up, PAR, async p => {
+        const v = sigOf(p.src);
         await relay("putPhoto", { id: s.id, pid: p.id, data: b64(p.src) });
         p.us = v; p.ver = v;
-      }
+        sent++; cloudMsg(`ドライブへ送信中… 写真 ${sent} / ${up.length}`, true);
+      });
       const now = new Set(s.photos.map(p => p.id)), gone = (s.known || []).filter(x => !now.has(x));
       if (gone.length) await relay("deletePhotos", { id: s.id, pids: gone });
       s.known = [...now];
