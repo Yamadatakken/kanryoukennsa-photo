@@ -79,6 +79,7 @@ async function cloudOpen(id, opt) {
   if (running) { if (!bg) await running; return }
   if (!s.stub && !s.stale && !s.needPhotos) return;
   if (s.dirty) return;
+  if (bg && !online()) { if (!s.stub) cloudMsg("オフラインです。この機械に保存してある内容を出しています"); return }
   cloudMsg("ドライブから読み込み中…", true);
   try {
     const r = await relay("getSite", { id });
@@ -120,7 +121,7 @@ async function cloudLoadPhotos(id) {
     delete s.stub; delete s.stale; delete s.needPhotos;
     save(); cloudMsg("");
   } catch (e) { s.needPhotos = true; save(); cloudMsg("読み込めませんでした：" + e.message) }
-  finally { need.forEach(x => loadingPids.delete(x)); cloudRepaint(id) }
+  finally { need.forEach(x => loadingPids.delete(x)); cloudRepaint(id); pdfAutoCache(id) }
 }
 // 届いた写真を画面に出す。その現場の写真の画面を見ている時だけ。文字を入れている最中や、ウィンドウが開いている間は待つ
 let repT;
@@ -228,8 +229,86 @@ function visibleSites() { return S.sites.filter(s => !cloudOn() || C.all || !s.o
 function canDelete(s) { return !cloudOn() || !s.owner || s.owner === me() }
 
 /* ---------- PDF 置き場 ---------- */
+/* ---------- PDF をこの機械の中に残す（ネットがなくても見られるように） ---------- */
+const online = () => navigator.onLine !== false;
+const withTimeout = (p, ms, msg) => Promise.race([p, new Promise((_, rej) => setTimeout(() => rej(new Error(msg)), ms))]);
+let pdfDbP;
+function pdfDb() {
+  return pdfDbP || (pdfDbP = new Promise(r => {
+    try {
+      const q = indexedDB.open("kensa-pdf", 1);
+      q.onupgradeneeded = () => q.result.createObjectStore("kv");
+      q.onsuccess = () => { try { navigator.storage && navigator.storage.persist && navigator.storage.persist() } catch (e) {} r(q.result) };
+      q.onerror = () => r(null);
+    } catch (e) { r(null) }
+  }));
+}
+const idbReq = (mode, fn) => pdfDb().then(db => !db ? null : new Promise(r => {
+  try {
+    const tx = db.transaction("kv", mode), q = fn(tx.objectStore("kv"));
+    if (mode === "readonly") { q.onsuccess = () => r(q.result); q.onerror = () => r(null) }
+    else { tx.oncomplete = () => r(true); tx.onerror = tx.onabort = () => r(false) }
+  } catch (e) { r(null) }
+}));
+const kvGet = k => idbReq("readonly", st => st.get(k));
+const kvHas = async k => (await idbReq("readonly", st => st.count(k))) > 0;
+const kvKeys = pre => idbReq("readonly", st => st.getAllKeys(IDBKeyRange.bound(pre, pre + "\uffff")));
+const kvSet = (k, v) => idbReq("readwrite", st => { st.put(v, k) });
+const kvDel = k => idbReq("readwrite", st => { st.delete(k) });
+const kvDelPre = pre => idbReq("readwrite", st => { st.delete(IDBKeyRange.bound(pre, pre + "\uffff")) });
+// 保存の名前に、日付とサイズも入れる（ドライブで差し替えられたら、別物として取り直す）
+const pdfKey = (sid, p) => `pdf:${sid}:${p.id}:${p.created || 0}:${p.size || 0}`;
+async function pdfCachePut(sid, p, name, blob) {
+  const buf = await new Response(blob).arrayBuffer();
+  await kvDelPre(`pdf:${sid}:${p.id}:`);
+  return kvSet(pdfKey(sid, p), { name, buf });
+}
+// その現場の PDF を、まだ保存していないものだけ、2本ずつ取って保存する。ドライブから消えたものは、この機械からも消す
+const pdfJobs = new Map();
+function pdfCacheAll(s, L, step) {
+  if (!cloudOn() || !online()) return Promise.resolve();
+  if (pdfJobs.has(s.id)) return pdfJobs.get(s.id);
+  const job = (async () => {
+    try {
+      const keep = new Set(L.map(p => pdfKey(s.id, p)));
+      for (const k of (await kvKeys(`pdf:${s.id}:`)) || []) if (!keep.has(k)) await kvDel(k);
+      const todo = [];
+      for (const p of L) if (!(await kvHas(pdfKey(s.id, p)))) todo.push(p);
+      await pool(todo, 2, async p => {
+        try {
+          step && step(p.id, "busy");
+          const r = await relay("getPdf", { fileId: p.id });
+          const ok = await pdfCachePut(s.id, p, r.name, b64ToBlob(r.data, "application/pdf"));
+          step && step(p.id, ok ? "ok" : "ng");
+        } catch (e) { step && step(p.id, "ng") }
+      });
+    } catch (e) {}
+  })().finally(() => pdfJobs.delete(s.id));
+  pdfJobs.set(s.id, job);
+  return job;
+}
+// 現場を開いた時に、裏でその現場の PDF を保存しておく
+async function pdfAutoCache(id) {
+  const s = S.sites.find(x => x.id === id);
+  if (!s || !cloudOn() || !online()) return;
+  try { await pdfCacheAll(s, await pdfList(s)) } catch (e) {}
+}
+
 async function pdfList(s) {
-  if (cloudOn()) { const r = await relay("listPdfs", { id: s.id }); return r.pdfs.map(p => ({ id: p.fileId, name: p.name, created: p.created, by: p.by, size: p.size })) }
+  if (cloudOn()) {
+    const lk = "list:" + s.id;
+    if (online()) {
+      try {
+        const r = await withTimeout(relay("listPdfs", { id: s.id }), 10000, "ドライブから返事がありません");
+        const L = r.pdfs.map(p => ({ id: p.fileId, name: p.name, created: p.created, by: p.by, size: p.size }));
+        kvSet(lk, L);
+        return L;
+      } catch (e) { const c = await kvGet(lk); if (c) return c; throw e }
+    }
+    const c = await kvGet(lk);
+    if (c) return c;
+    throw new Error("ネットにつながっていません。つながっている時に、この現場を一度開いてください");
+  }
   return (s.pdfs || []).map(p => ({ id: p.id, name: p.name, created: p.created, by: p.by, size: p.size }));
 }
 async function pdfPut(s, name, blob) {
@@ -239,12 +318,19 @@ async function pdfPut(s, name, blob) {
   s.pdfs = (s.pdfs || []).filter(p => p.name !== name.replace(/\.pdf$/i, "") + ".pdf");
   s.pdfs.unshift({ id: uid(), name: name.replace(/\.pdf$/i, "") + ".pdf", created: Date.now(), by: me(), size: blob.size, data }); touch(s);
 }
-async function pdfGet(s, id) {
-  if (cloudOn()) { const r = await relay("getPdf", { fileId: id }); return { name: r.name, blob: b64ToBlob(r.data, "application/pdf") } }
+async function pdfGet(s, id, m) {
+  if (cloudOn()) {
+    if (m) { const e = await kvGet(pdfKey(s.id, m)); if (e) return { name: e.name, blob: new Blob([e.buf], { type: "application/pdf" }) } }
+    if (!online()) throw new Error("ネットにつながっていないので、この PDF はまだ開けません。つながっている時に開くと、この機械に保存されます");
+    const r = await relay("getPdf", { fileId: id });
+    const blob = b64ToBlob(r.data, "application/pdf");
+    if (m) pdfCachePut(s.id, m, r.name, blob);
+    return { name: r.name, blob };
+  }
   const p = (s.pdfs || []).find(x => x.id === id); return { name: p.name, blob: b64ToBlob(b64(p.data), "application/pdf") };
 }
 async function pdfDel(s, id) {
-  if (cloudOn()) { await relay("deletePdf", { fileId: id }); return }
+  if (cloudOn()) { await relay("deletePdf", { fileId: id }); await kvDelPre(`pdf:${s.id}:${id}:`); return }
   s.pdfs = (s.pdfs || []).filter(x => x.id !== id); touch(s);
 }
 async function pdfPage(s) {
@@ -253,13 +339,21 @@ async function pdfPage(s) {
   const paint = async () => {
     let L = [];
     try { L = await pdfList(s) } catch (e) { $("#pdl").innerHTML = `<div class="empty">読み込めませんでした：${esc(e.message)}</div>`; return }
-    $("#pdl").innerHTML = L.length ? L.map(p => `<div class="pdr" data-p="${p.id}"><span class="pi">PDF</span><span class="pn"><b>${esc(p.name)}</b><small>${fmt(p.created)}${p.by ? "　" + esc(p.by) : ""}${p.size ? "　" + (p.size / 1048576).toFixed(1) + "MB" : ""}</small></span>${viewMode() ? "" : `<button class="ic" data-pd="${p.id}" aria-label="削除">🗑</button>`}</div>`).join("") : `<div class="empty">PDF はまだありません。</div>`;
+    $("#pdl").innerHTML = L.length ? L.map(p => `<div class="pdr" data-p="${p.id}"><span class="pi">PDF</span><span class="pn"><b>${esc(p.name)}</b><small>${fmt(p.created)}${p.by ? "　" + esc(p.by) : ""}${p.size ? "　" + (p.size / 1048576).toFixed(1) + "MB" : ""}</small></span><span class="pdo" data-o="${p.id}" style="font-size:12px;margin:0 8px;white-space:nowrap"></span>${viewMode() ? "" : `<button class="ic" data-pd="${p.id}" aria-label="削除">🗑</button>`}</div>`).join("") : `<div class="empty">PDF はまだありません。</div>`;
     b.querySelectorAll(".pdr").forEach(e => e.onclick = async ev => {
       const del = ev.target.closest("[data-pd]");
       if (del) { ev.stopPropagation(); if (await yn("この PDF を削除しますか？")) { await pdfDel(s, del.dataset.pd); paint() } return }
       cloudMsg("PDF を開いています…", true);
-      try { const g = await pdfGet(s, e.dataset.p); cloudMsg(""); showPdf(g.name, g.blob) } catch (err) { cloudMsg("開けませんでした：" + err.message) }
+      try { const g = await pdfGet(s, e.dataset.p, L.find(x => x.id === e.dataset.p)); cloudMsg(""); showPdf(g.name, g.blob) } catch (err) { cloudMsg("開けませんでした：" + err.message) }
     });
+    if (cloudOn()) {
+      // 各 PDF に「この機械に保存してあるか」の印を出す。ネットがあれば、足りない分を裏で保存する
+      const ST = { ok: ["✓ 保存済み", "#2e7d32"], busy: ["保存中…", "#888"], wait: ["保存待ち", "#888"], no: ["オフラインでは開けません", "#c0432a"], ng: ["保存できませんでした", "#c0432a"] };
+      const setO = (id, st) => { const el = [...b.querySelectorAll("[data-o]")].find(x => x.dataset.o === id); if (el) { el.textContent = ST[st][0]; el.style.color = ST[st][1] } };
+      const markAll = async done => { for (const p of L) setO(p.id, (await kvHas(pdfKey(s.id, p))) ? "ok" : !online() ? "no" : done ? "ng" : "wait") };
+      await markAll(false);
+      pdfCacheAll(s, L, setO).then(() => markAll(true));
+    }
   };
   const add = async fs => { fs = [...fs].filter(f => /pdf$/i.test(f.type) || /\.pdf$/i.test(f.name)); if (!fs.length) return; for (let i = 0; i < fs.length; i++) { cloudMsg(`PDF を入れています… ${i + 1} / ${fs.length}`, true); try { await pdfPut(s, fs[i].name, fs[i]) } catch (e) { cloudMsg("入れられませんでした：" + e.message); return } } cloudMsg("✓ PDF を入れました"); paint() };
   if (!viewMode()) {
@@ -296,7 +390,7 @@ async function deleteSiteFlow(s) {
     if (s.photos.some(p => p.src)) { cloudMsg("写真を PDF にしています…", true); const blob = await makePhotoPdf(s); if (blob) files.push({ name: `${s.name}_中間・完了検査用写真.pdf`, blob }) }
     for (const [k, l, key] of FORMS) { const d = readForm(key); if (!d || !d.props || !d.props[s.id]) continue; cloudMsg(`${l}を PDF にしています…`, true); const r = await formCapture(k, s.id); if (r) files.push({ name: `${s.name}_${l}.pdf`, blob: r.blob }) }
     const stored = await pdfList(s);
-    for (let i = 0; i < stored.length; i++) { cloudMsg(`PDF 置き場の中身を集めています… ${i + 1} / ${stored.length}`, true); if (files.some(f => f.name === stored[i].name)) continue; const g = await pdfGet(s, stored[i].id); files.push({ name: g.name, blob: g.blob, stored: true }) }
+    for (let i = 0; i < stored.length; i++) { cloudMsg(`PDF 置き場の中身を集めています… ${i + 1} / ${stored.length}`, true); if (files.some(f => f.name === stored[i].name)) continue; const g = await pdfGet(s, stored[i].id, stored[i]); files.push({ name: g.name, blob: g.blob, stored: true }) }
     if (!files.length) { if (!await choose("PDF にできる中身がありませんでした。このまま消しますか？", "消す", "やめる")) { cloudMsg(""); return } }
     else {
       for (let i = 0; i < files.length; i++) {
