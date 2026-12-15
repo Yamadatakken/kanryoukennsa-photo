@@ -122,7 +122,7 @@ function yn(msg){return new Promise(res=>{$("#cm").textContent=msg;const d=$("#c
 function ask(title,val){return new Promise(res=>{$("#dt").textContent=title;$("#di").value=val||"";const d=$("#dlg");d.showModal();
 const done=v=>{d.close();$("#dok").onclick=$("#dc").onclick=null;res(v)};$("#dok").onclick=()=>done($("#di").value.trim()||null);$("#dc").onclick=()=>done(null)})}
 $("#di").addEventListener("keydown",e=>{if(e.key==="Enter"&&!e.isComposing&&e.keyCode!==229){e.preventDefault();$("#dok").click()}});
-function shrink(file){return new Promise(res=>{const r=new FileReader();r.onload=()=>{const im=new Image();im.onload=()=>{const m=2400,k=Math.min(1,m/Math.max(im.width,im.height));
+function shrink(file){return new Promise(res=>{const r=new FileReader();r.onload=()=>{const im=new Image();im.onload=()=>{const m=1600,k=Math.min(1,m/Math.max(im.width,im.height));
 const c=document.createElement("canvas");c.width=im.width*k;c.height=im.height*k;c.getContext("2d").drawImage(im,0,0,c.width,c.height);res(c.toDataURL("image/jpeg",.8))};im.src=r.result};r.readAsDataURL(file)})}
 function pick(multi){return new Promise(res=>{const i=document.createElement("input");i.type="file";i.accept="image/*";i.multiple=!!multi;i.style.display="none";document.body.appendChild(i);i.onchange=()=>{res([...i.files]);i.remove()};i.click()})}
 const site=()=>S.sites.find(s=>s.id===cur);
